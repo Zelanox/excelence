@@ -5,6 +5,32 @@ import '../../spreadsheet/controllers/spreadsheet_controller.dart';
 import '../dictation_controller.dart';
 import '../file_actions.dart';
 
+bool _isTouchLayout(BuildContext context) {
+  final platform = Theme.of(context).platform;
+  return platform == TargetPlatform.android || platform == TargetPlatform.iOS;
+}
+
+Widget _menuLabel(
+  BuildContext context,
+  String label, {
+  required bool touchLayout,
+}) {
+  return ConstrainedBox(
+    key: ValueKey('menu-trigger-$label'),
+    constraints: BoxConstraints(
+      minWidth: touchLayout ? 48 : 0,
+      minHeight: touchLayout ? 48 : 0,
+    ),
+    child: Padding(
+      padding: EdgeInsets.symmetric(
+        horizontal: touchLayout ? 8 : 0,
+        vertical: touchLayout ? 12 : 6,
+      ),
+      child: Center(child: Text(appText(context, label))),
+    ),
+  );
+}
+
 /// Menu items that are planned but not built yet. They are shown greyed out
 /// so the menus already have their final shape; an item moves out of this
 /// list (and becomes a working one) when its feature is implemented.
@@ -47,14 +73,13 @@ class _PlannedMenu extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final touchLayout = _isTouchLayout(context);
+
     return PopupMenuButton<Object>(
       tooltip: '',
       offset: const Offset(0, 24),
       itemBuilder: (context) => _plannedEntries<Object>(context, label),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 6),
-        child: Text(appText(context, label)),
-      ),
+      child: _menuLabel(context, label, touchLayout: touchLayout),
     );
   }
 }
@@ -67,6 +92,8 @@ class _ToolsMenu extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final touchLayout = _isTouchLayout(context);
+
     return PopupMenuButton<String>(
       tooltip: '',
       offset: const Offset(0, 24),
@@ -83,10 +110,7 @@ class _ToolsMenu extends StatelessWidget {
         ),
         ..._plannedEntries<String>(context, 'Tools'),
       ],
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 6),
-        child: Text(appText(context, 'Tools')),
-      ),
+      child: _menuLabel(context, 'Tools', touchLayout: touchLayout),
     );
   }
 }
@@ -137,10 +161,12 @@ class AppMenuBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final touchLayout = _isTouchLayout(context);
+
     return Container(
-      height: 36,
+      height: touchLayout ? 52 : 36,
       width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 12),
+      padding: EdgeInsets.symmetric(horizontal: touchLayout ? 8 : 12),
       alignment: AlignmentDirectional.centerStart,
       decoration: BoxDecoration(
         color: Theme.of(context).colorScheme.surface,
@@ -205,25 +231,22 @@ class AppMenuBar extends StatelessWidget {
                   ..._plannedEntries<_FileMenuAction>(context, 'File'),
                 ];
               },
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 6),
-                child: Text(appText(context, 'File')),
-              ),
+              child: _menuLabel(context, 'File', touchLayout: touchLayout),
             ),
-            const SizedBox(width: 20),
+            SizedBox(width: touchLayout ? 8 : 20),
             const _PlannedMenu('Edit'),
-            const SizedBox(width: 20),
+            SizedBox(width: touchLayout ? 8 : 20),
             const _PlannedMenu('View'),
-            const SizedBox(width: 20),
+            SizedBox(width: touchLayout ? 8 : 20),
             const _PlannedMenu('Insert'),
-            const SizedBox(width: 20),
+            SizedBox(width: touchLayout ? 8 : 20),
             const _PlannedMenu('Data'),
-            const SizedBox(width: 20),
+            SizedBox(width: touchLayout ? 8 : 20),
             if (dictation != null && dictation!.isSupported)
               _ToolsMenu(dictation: dictation!)
             else
               const _PlannedMenu('Tools'),
-            const SizedBox(width: 20),
+            SizedBox(width: touchLayout ? 8 : 20),
             const _PlannedMenu('Help'),
           ],
         ),

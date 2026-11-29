@@ -25,6 +25,7 @@ FIELDS = BOOL_FIELDS + (
     "background",
     "horizontal_alignment",
     "vertical_alignment",
+    "number_format",
 )
 
 # A cell fill of "NONE" means "explicitly no fill" - distinct from unset
@@ -37,6 +38,18 @@ MIN_FONT_SIZE = 1.0
 MAX_FONT_SIZE = 409.0  # Excel's own upper bound for a font size.
 
 _COLOR_PATTERN = re.compile(r"^#?([0-9a-fA-F]{6})$")
+
+NUMBER_FORMAT_CODES = {
+    "general": "General",
+    "number": "#,##0.00",
+    "percent": "0.00%",
+    "currency": "#,##0.00;[Red]-#,##0.00",
+    "date": "yyyy-mm-dd",
+    "text": "@",
+}
+NUMBER_FORMATS_BY_CODE = {
+    code: name for name, code in NUMBER_FORMAT_CODES.items()
+}
 
 
 def _normalize_field(name: str, value: Any) -> tuple[bool, Any]:
@@ -113,6 +126,11 @@ def _normalize_field(name: str, value: Any) -> tuple[bool, Any]:
             return True, value
         return False, None
 
+    if name == "number_format":
+        if isinstance(value, str) and value in NUMBER_FORMAT_CODES:
+            return True, value
+        return False, None
+
     return False, None
 
 
@@ -131,6 +149,7 @@ class CellStyle:
     background: str | None = None
     horizontal_alignment: str | None = None
     vertical_alignment: str | None = None
+    number_format: str | None = None
 
     def is_empty(self) -> bool:
         return all(getattr(self, name) is None for name in FIELDS)

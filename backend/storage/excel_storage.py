@@ -2,12 +2,14 @@ import copy
 import os
 import tempfile
 import shutil
+from datetime import date, datetime, time
 
 import pandas as pd
 
 from openpyxl import Workbook
 from openpyxl import load_workbook
 from openpyxl.utils.dataframe import dataframe_to_rows
+from openpyxl.utils.datetime import to_excel
 
 from backend.utils.logger import get_logger
 
@@ -153,8 +155,23 @@ class ExcelStorage:
     # ==========================================================
 
     def read_sheet(self, sheet):
+        rows = []
 
-        rows = list(sheet.values)
+        for row in sheet.iter_rows():
+            values = []
+
+            for cell in row:
+                value = cell.value
+
+                # Excel dates are numeric serials with a date number format.
+                # Keep the serial in the document model so formulas and
+                # display formatting operate on the original numeric value.
+                if cell.is_date and isinstance(value, (date, datetime, time)):
+                    value = to_excel(value, sheet.parent.epoch)
+
+                values.append(value)
+
+            rows.append(values)
 
         if not rows:
             return pd.DataFrame()

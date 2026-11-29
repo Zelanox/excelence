@@ -273,12 +273,8 @@ class _GridColumnHeaderState extends State<GridColumnHeader> {
     }
   }
 
-  Future<void> _showContextMenu(
-    BuildContext context,
-    Offset position,
-  ) async {
-    final overlay =
-        Overlay.of(context).context.findRenderObject() as RenderBox;
+  Future<void> _showContextMenu(BuildContext context, Offset position) async {
+    final overlay = Overlay.of(context).context.findRenderObject() as RenderBox;
 
     final selected = await showMenu<String>(
       context: context,
@@ -336,6 +332,8 @@ class _GridColumnHeaderState extends State<GridColumnHeader> {
       children: [
         GestureDetector(
           onSecondaryTapDown: (details) =>
+              _showContextMenu(context, details.globalPosition),
+          onLongPressStart: (details) =>
               _showContextMenu(context, details.globalPosition),
           onDoubleTap: _startRenaming,
           onTap: _isRenaming ? null : _toggleSort,
@@ -465,8 +463,7 @@ class _ResizeHandleState extends State<_ResizeHandle> {
   /// both. Read from Directionality rather than passed down, since raw
   /// pointer positions are physical screen coordinates that Directionality
   /// does not reinterpret by itself.
-  bool get _dragIsReversed =>
-      Directionality.of(context) == TextDirection.rtl;
+  bool get _dragIsReversed => Directionality.of(context) == TextDirection.rtl;
 
   void _handleDragStart(DragStartDetails details) {
     _dragStartWidth = widget.startWidth;

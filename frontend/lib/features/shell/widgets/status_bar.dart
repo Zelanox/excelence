@@ -6,8 +6,9 @@ import '../../../core/preferences/app_preferences.dart';
 import '../../spreadsheet/controllers/spreadsheet_controller.dart';
 import '../../spreadsheet/controllers/viewport_controller.dart';
 
-/// The bottom status bar: save state, a quick-add-row field, active
-/// sheet name, and zoom level.
+/// The desktop status bar: save state, quick-add-row field, active sheet
+/// name, and zoom level. On touch layouts it prioritizes a larger quick-add
+/// field and compact save/live status; the active sheet is shown in the tabs.
 ///
 /// Previously every value here (`"Ready"`, `"Sheet1"`, `"100%"`) was a
 /// hardcoded string reflecting nothing real. Each is now wired to actual
@@ -29,25 +30,66 @@ class StatusBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final platform = Theme.of(context).platform;
+    final touchLayout =
+        platform == TargetPlatform.android || platform == TargetPlatform.iOS;
+
     return Container(
-      height: 28,
+      height: touchLayout ? 52 : 28,
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 12),
       decoration: BoxDecoration(
         color: Theme.of(context).colorScheme.surface,
-        border: Border(
-          top: BorderSide(
-            color: Colors.grey.shade300,
-          ),
-        ),
+        border: Border(top: BorderSide(color: Colors.grey.shade300)),
       ),
       child: AnimatedBuilder(
-        animation:
-            Listenable.merge([spreadsheetController, viewportController]),
+        animation: Listenable.merge([
+          spreadsheetController,
+          viewportController,
+        ]),
         builder: (context, _) {
           final sheet = spreadsheetController.spreadsheet?.activeSheet;
-          final zoomPercent =
-              (viewportController.viewport.zoom * 100).round();
+          final zoomPercent = (viewportController.viewport.zoom * 100).round();
+          final saveStatus = appText(
+            context,
+            spreadsheetController.isSaving
+                ? 'Saving...'
+                : spreadsheetController.hasUnsavedChanges
+                ? 'Unsaved changes'
+                : 'All changes saved',
+          );
+
+          if (touchLayout) {
+            return Row(
+              children: [
+                Expanded(
+                  flex: 2,
+                  child: Tooltip(
+                    message: saveStatus,
+                    child: Text(
+                      saveStatus,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(color: Colors.grey.shade600),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  flex: 3,
+                  child: _QuickAddRowField(
+                    spreadsheetController: spreadsheetController,
+                    touchLayout: true,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                _LiveIndicator(
+                  controller: spreadsheetController,
+                  compact: true,
+                ),
+              ],
+            );
+          }
 
           return Row(
             children: [
@@ -55,14 +97,7 @@ class StatusBar extends StatelessWidget {
                 // Autosave runs a moment after the last change, so there's
                 // a short "Unsaved changes" window between editing and
                 // "Saving...".
-                appText(
-                  context,
-                  spreadsheetController.isSaving
-                      ? 'Saving...'
-                      : spreadsheetController.hasUnsavedChanges
-                          ? 'Unsaved changes'
-                          : 'All changes saved',
-                ),
+                saveStatus,
                 style: TextStyle(color: Colors.grey.shade600),
               ),
               const SizedBox(width: 16),
@@ -90,9 +125,10 @@ class StatusBar extends StatelessWidget {
 /// connection is being (re)established or has been stopped. Shows nothing
 /// when live updates are not in use.
 class _LiveIndicator extends StatelessWidget {
-  const _LiveIndicator({required this.controller});
+  const _LiveIndicator({required this.controller, this.compact = false});
 
   final SpreadsheetController controller;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
@@ -128,15 +164,27 @@ class _LiveIndicator extends StatelessWidget {
 
     final stopped = state == LiveState.stopped;
     final color = Colors.orange.shade800;
-
-    return Tooltip(
-      message: stopped
-          ?           (controller.liveError ??
+    final message = stopped
+        ? (controller.liveError ??
               appText(
                 context,
                 'The server stopped live updates for this window. Open the document again to resume.',
               ))
-          : appText(context, 'Not connected to the server. Trying again...'),
+        : appText(context, 'Not connected to the server. Trying again...');
+
+    if (compact) {
+      return Tooltip(
+        message: message,
+        child: Icon(
+          stopped ? Icons.sync_disabled : Icons.sync_problem,
+          size: 20,
+          color: color,
+        ),
+      );
+    }
+
+    return Tooltip(
+      message: message,
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -150,8 +198,8 @@ class _LiveIndicator extends StatelessWidget {
             stopped
                 ? appText(context, 'Live updates off')
                 : state == LiveState.connecting
-                    ? appText(context, 'Connecting...')
-                    : appText(context, 'Reconnecting...'),
+                ? appText(context, 'Connecting...')
+                : appText(context, 'Reconnecting...'),
             style: TextStyle(color: color),
           ),
         ],
@@ -169,9 +217,13 @@ class _LiveIndicator extends StatelessWidget {
 /// rebuilds (save-state/zoom changes firing mid-typing shouldn't reset
 /// whatever the user has half-typed).
 class _QuickAddRowField extends StatefulWidget {
-  const _QuickAddRowField({required this.spreadsheetController});
+  const _QuickAddRowField({
+    required this.spreadsheetController,
+    this.touchLayout = false,
+  });
 
   final SpreadsheetController spreadsheetController;
+  final bool touchLayout;
 
   @override
   State<_QuickAddRowField> createState() => _QuickAddRowFieldState();
@@ -199,8 +251,7 @@ class _QuickAddRowFieldState extends State<_QuickAddRowField> {
 
     setState(() => _isSubmitting = true);
     try {
-      await widget.spreadsheetController
-          .appendRowWithFirstColumnValue(trimmed);
+      await widget.spreadsheetController.appendRowWithFirstColumnValue(trimmed);
       _controller.clear();
 
       // Optionally filter the sheet by what was just typed, so the new
@@ -247,20 +298,20 @@ class _QuickAddRowFieldState extends State<_QuickAddRowField> {
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      height: 22,
+      height: widget.touchLayout ? 44 : 22,
       child: TextField(
         controller: _controller,
         enabled: !_isSubmitting,
-        style: const TextStyle(fontSize: 12),
+        style: TextStyle(fontSize: widget.touchLayout ? 16 : 12),
         textAlignVertical: TextAlignVertical.center,
         decoration: InputDecoration(
           isDense: true,
-          contentPadding: const EdgeInsets.symmetric(horizontal: 8),
-          hintText: appText(context, 'Add row with value...'),
-          hintStyle: TextStyle(
-            fontSize: 12,
-            color: Colors.grey.shade400,
+          contentPadding: EdgeInsets.symmetric(
+            horizontal: 8,
+            vertical: widget.touchLayout ? 10 : 0,
           ),
+          hintText: appText(context, 'Add row with value...'),
+          hintStyle: TextStyle(fontSize: 12, color: Colors.grey.shade400),
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(4),
             borderSide: BorderSide(color: Colors.grey.shade300),

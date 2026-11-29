@@ -29,6 +29,7 @@ class TextStyleSpec {
     this.background,
     this.horizontalAlignment,
     this.verticalAlignment,
+    this.numberFormat,
   });
 
   static const TextStyleSpec empty = TextStyleSpec();
@@ -47,6 +48,7 @@ class TextStyleSpec {
   static const String fieldBackground = 'background';
   static const String fieldHorizontalAlignment = 'horizontal_alignment';
   static const String fieldVerticalAlignment = 'vertical_alignment';
+  static const String fieldNumberFormat = 'number_format';
 
   static const Set<String> allFields = {
     fieldBold,
@@ -59,6 +61,7 @@ class TextStyleSpec {
     fieldBackground,
     fieldHorizontalAlignment,
     fieldVerticalAlignment,
+    fieldNumberFormat,
   };
 
   static const Set<String> fontFields = {
@@ -91,6 +94,9 @@ class TextStyleSpec {
   /// One of top, center, or bottom.
   final String? verticalAlignment;
 
+  /// One of general, number, percent, currency, date, or text.
+  final String? numberFormat;
+
   bool get isEmpty =>
       bold == null &&
       italic == null &&
@@ -101,7 +107,8 @@ class TextStyleSpec {
       color == null &&
       background == null &&
       horizontalAlignment == null &&
-      verticalAlignment == null;
+      verticalAlignment == null &&
+      numberFormat == null;
 
   /// Tolerant of missing/odd values - never throws on server data.
   factory TextStyleSpec.fromJson(Map<String, dynamic> json) {
@@ -126,6 +133,7 @@ class TextStyleSpec {
         json[fieldHorizontalAlignment],
       ),
       verticalAlignment: _validVerticalAlignment(json[fieldVerticalAlignment]),
+      numberFormat: _validNumberFormat(json[fieldNumberFormat]),
     );
   }
 
@@ -138,6 +146,20 @@ class TextStyleSpec {
 
   static String? _validVerticalAlignment(Object? value) {
     return value is String && const {'top', 'center', 'bottom'}.contains(value)
+        ? value
+        : null;
+  }
+
+  static String? _validNumberFormat(Object? value) {
+    return value is String &&
+            const {
+              'general',
+              'number',
+              'percent',
+              'currency',
+              'date',
+              'text',
+            }.contains(value)
         ? value
         : null;
   }
@@ -156,6 +178,7 @@ class TextStyleSpec {
       if (horizontalAlignment != null)
         fieldHorizontalAlignment: horizontalAlignment,
       if (verticalAlignment != null) fieldVerticalAlignment: verticalAlignment,
+      if (numberFormat != null) fieldNumberFormat: numberFormat,
     };
   }
 
@@ -172,6 +195,7 @@ class TextStyleSpec {
       background: background ?? base.background,
       horizontalAlignment: horizontalAlignment ?? base.horizontalAlignment,
       verticalAlignment: verticalAlignment ?? base.verticalAlignment,
+      numberFormat: numberFormat ?? base.numberFormat,
     );
   }
 
@@ -198,6 +222,9 @@ class TextStyleSpec {
       verticalAlignment: reset.contains(fieldVerticalAlignment)
           ? null
           : merged.verticalAlignment,
+      numberFormat: reset.contains(fieldNumberFormat)
+          ? null
+          : merged.numberFormat,
     );
   }
 
@@ -213,7 +240,8 @@ class TextStyleSpec {
         other.color == color &&
         other.background == background &&
         other.horizontalAlignment == horizontalAlignment &&
-        other.verticalAlignment == verticalAlignment;
+        other.verticalAlignment == verticalAlignment &&
+        other.numberFormat == numberFormat;
   }
 
   @override
@@ -228,6 +256,7 @@ class TextStyleSpec {
     background,
     horizontalAlignment,
     verticalAlignment,
+    numberFormat,
   );
 
   @override

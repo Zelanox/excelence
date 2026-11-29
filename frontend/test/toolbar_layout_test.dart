@@ -58,6 +58,7 @@ const iconTooltips = <String>[
   'Strikethrough',
   'Text color',
   'Fill color',
+  'Number format',
 ];
 
 Future<void> pumpToolbar(
@@ -66,6 +67,7 @@ Future<void> pumpToolbar(
   double scale = 1.0,
   bool rtl = false,
   bool withSheet = true,
+  bool mobile = false,
 }) async {
   tester.view.physicalSize = Size(width, 800);
   tester.view.devicePixelRatio = 1.0;
@@ -76,10 +78,11 @@ Future<void> pumpToolbar(
 
   await tester.pumpWidget(
     MaterialApp(
+      theme: mobile ? ThemeData(platform: TargetPlatform.android) : null,
       builder: (context, child) => MediaQuery(
-        data: MediaQuery.of(context).copyWith(
-          textScaler: TextScaler.linear(scale),
-        ),
+        data: MediaQuery.of(
+          context,
+        ).copyWith(textScaler: TextScaler.linear(scale)),
         child: Directionality(
           textDirection: rtl ? TextDirection.rtl : TextDirection.ltr,
           child: child!,
@@ -142,10 +145,16 @@ void main() {
             // On screen, not hidden behind the pinned Settings button,
             // and big enough to touch.
             expect(rect.left >= 0, isTrue, reason: '$finder left edge');
-            expect(rect.right <= settingsRect.left + 0.5, isTrue,
-                reason: '$finder is behind Settings');
-            expect(rect.width >= 40 && rect.height >= 40, isTrue,
-                reason: '$finder is smaller than 40 px');
+            expect(
+              rect.right <= settingsRect.left + 0.5,
+              isTrue,
+              reason: '$finder is behind Settings',
+            );
+            expect(
+              rect.width >= 40 && rect.height >= 40,
+              isTrue,
+              reason: '$finder is smaller than 40 px',
+            );
           }
 
           expect(tester.takeException(), isNull);
@@ -154,8 +163,9 @@ void main() {
     }
   }
 
-  testWidgets('Settings stays on screen when the buttons are scrolled',
-      (tester) async {
+  testWidgets('Settings stays on screen when the buttons are scrolled', (
+    tester,
+  ) async {
     await pumpToolbar(tester, width: 320);
 
     final before = tester.getRect(find.byTooltip('Settings'));
@@ -171,8 +181,9 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('the Font button is icon-only below 600 wide, full from 600',
-      (tester) async {
+  testWidgets('the Font button is icon-only below 600 wide, full from 600', (
+    tester,
+  ) async {
     await pumpToolbar(tester, width: 599);
     expect(find.text('Font...'), findsNothing);
     expect(find.byTooltip('Font...'), findsOneWidget);
@@ -182,17 +193,18 @@ void main() {
     expect(find.byTooltip('Font...'), findsNothing);
   });
 
-  testWidgets('without a document the formatting buttons are disabled',
-      (tester) async {
+  testWidgets('without a document the formatting buttons are disabled', (
+    tester,
+  ) async {
     await pumpToolbar(tester, width: 320, withSheet: false);
     expect(tester.takeException(), isNull);
 
     IconButton bold() => tester.widget<IconButton>(
-          find.widgetWithIcon(IconButton, Icons.format_bold),
-        );
+      find.widgetWithIcon(IconButton, Icons.format_bold),
+    );
     IconButton settings() => tester.widget<IconButton>(
-          find.widgetWithIcon(IconButton, Icons.settings),
-        );
+      find.widgetWithIcon(IconButton, Icons.settings),
+    );
 
     expect(bold().onPressed, isNull);
     expect(settings().onPressed, isNotNull);
@@ -201,8 +213,9 @@ void main() {
     expect(bold().onPressed, isNotNull);
   });
 
-  testWidgets('resizing the window while open re-lays the toolbar out',
-      (tester) async {
+  testWidgets('resizing the window while open re-lays the toolbar out', (
+    tester,
+  ) async {
     await pumpToolbar(tester, width: 1200);
     expect(find.text('Font...'), findsOneWidget);
 
@@ -214,8 +227,9 @@ void main() {
     expect(find.byTooltip('Font...'), findsOneWidget);
   });
 
-  testWidgets('the toolbar keeps its order in a right-to-left setting',
-      (tester) async {
+  testWidgets('the toolbar keeps its order in a right-to-left setting', (
+    tester,
+  ) async {
     await pumpToolbar(tester, width: 1200, rtl: true);
 
     double left(String tooltip) => tester.getRect(find.byTooltip(tooltip)).left;
@@ -223,5 +237,28 @@ void main() {
     expect(left('Bold (Ctrl+B)') < left('Strikethrough'), isTrue);
     expect(left('Strikethrough') < left('Settings'), isTrue);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('mobile toolbar controls have 48 pixel touch targets', (
+    tester,
+  ) async {
+    await pumpToolbar(tester, width: 360, mobile: true);
+
+    expect(tester.takeException(), isNull);
+    final targets = [
+      for (final tip in iconTooltips) find.byTooltip(tip),
+      find.byTooltip('Horizontal alignment'),
+      find.byTooltip('Vertical alignment'),
+      find.byTooltip('Font...'),
+      find.byTooltip('Settings'),
+    ];
+
+    for (final target in targets) {
+      await tester.ensureVisible(target);
+      await tester.pump();
+      final rect = tester.getRect(target);
+      expect(rect.width, greaterThanOrEqualTo(48), reason: '$target width');
+      expect(rect.height, greaterThanOrEqualTo(48), reason: '$target height');
+    }
   });
 }

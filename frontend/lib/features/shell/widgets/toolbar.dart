@@ -74,6 +74,13 @@ class Toolbar extends StatelessWidget {
           ?dictation,
         ]),
         builder: (context, _) {
+          final platform = Theme.of(context).platform;
+          final touchLayout =
+              platform == TargetPlatform.android ||
+              platform == TargetPlatform.iOS;
+          final touchConstraints = touchLayout
+              ? const BoxConstraints(minWidth: 48, minHeight: 48)
+              : null;
           final sheet = spreadsheetController.spreadsheet?.activeSheet;
           final hasCells =
               sheet != null &&
@@ -103,6 +110,7 @@ class Toolbar extends StatelessWidget {
                     ? Theme.of(context).colorScheme.primaryContainer
                     : null,
               ),
+              constraints: touchConstraints,
               onPressed: hasCells
                   ? () => toggleTextFlag(
                       spreadsheetController: spreadsheetController,
@@ -128,6 +136,7 @@ class Toolbar extends StatelessWidget {
 
             return IconButton(
               tooltip: tooltip,
+              constraints: touchConstraints,
               onPressed: hasCells
                   ? () async {
                       final result = await ColorPickerDialog.show(
@@ -209,7 +218,14 @@ class Toolbar extends StatelessWidget {
               tooltip: tooltip,
               enabled: hasCells,
               onSelected: (value) => applyAlignment(field, value),
-              icon: Icon(icon),
+              icon: touchLayout ? null : Icon(icon),
+              child: touchLayout
+                  ? SizedBox(
+                      width: 48,
+                      height: 48,
+                      child: Center(child: Icon(icon)),
+                    )
+                  : null,
               itemBuilder: (context) => [
                 for (final item in items)
                   PopupMenuItem(
@@ -227,6 +243,47 @@ class Toolbar extends StatelessWidget {
                   value: 'reset',
                   child: Text(appText(context, 'Reset alignment')),
                 ),
+              ],
+            );
+          }
+
+          Widget numberFormatButton() {
+            const formats = [
+              (value: 'general', label: 'General'),
+              (value: 'number', label: 'Number'),
+              (value: 'percent', label: 'Percent'),
+              (value: 'currency', label: 'Currency'),
+              (value: 'date', label: 'Date'),
+              (value: 'text', label: 'Text'),
+            ];
+
+            return PopupMenuButton<String>(
+              tooltip: appText(context, 'Number format'),
+              enabled: hasCells,
+              icon: touchLayout ? null : const Icon(Icons.format_list_numbered),
+              child: touchLayout
+                  ? const SizedBox(
+                      width: 48,
+                      height: 48,
+                      child: Center(child: Icon(Icons.format_list_numbered)),
+                    )
+                  : null,
+              onSelected: (value) {
+                spreadsheetController.applyTextStyle(
+                  startRow: selection.startRow,
+                  startColumn: selection.startColumn,
+                  endRow: selection.endRow,
+                  endColumn: selection.endColumn,
+                  set: TextStyleSpec(numberFormat: value),
+                );
+              },
+              itemBuilder: (context) => [
+                for (final format in formats)
+                  CheckedPopupMenuItem<String>(
+                    value: format.value,
+                    checked: (active.numberFormat ?? 'general') == format.value,
+                    child: Text(appText(context, format.label)),
+                  ),
               ],
             );
           }
@@ -353,6 +410,7 @@ class Toolbar extends StatelessWidget {
                 ),
               ],
             ),
+            numberFormatButton(),
             const SizedBox(width: 4),
           ];
 
@@ -381,6 +439,7 @@ class Toolbar extends StatelessWidget {
                             IconButton(
                               icon: const Icon(Icons.text_fields),
                               tooltip: fontLabel,
+                              constraints: touchConstraints,
                               onPressed: hasCells ? openFontDialog : null,
                             )
                           else
@@ -395,6 +454,11 @@ class Toolbar extends StatelessWidget {
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                 ),
+                              ),
+                              style: TextButton.styleFrom(
+                                minimumSize: touchLayout
+                                    ? const Size(0, 48)
+                                    : null,
                               ),
                               onPressed: hasCells ? openFontDialog : null,
                             ),
@@ -415,6 +479,7 @@ class Toolbar extends StatelessWidget {
                                       context,
                                       'Speech to text (Ctrl+Shift+M)',
                                     ),
+                              constraints: touchConstraints,
                               onPressed:
                                   hasCells && !dictation!.isBusy ||
                                       dictation!.isListening
@@ -428,6 +493,7 @@ class Toolbar extends StatelessWidget {
                   IconButton(
                     icon: const Icon(Icons.settings),
                     tooltip: appText(context, 'Settings'),
+                    constraints: touchConstraints,
                     onPressed: () => SettingsDialog.show(
                       context,
                       spreadsheetController: spreadsheetController,

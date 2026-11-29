@@ -76,10 +76,11 @@ Order: C1 alignment, C2 number format, C3 borders. Each needs the same chain: ba
 - Acceptance: alignment and row heights round-trip through .xlsx; invalid values are rejected; sorted/filtered rows keep their own heights.
 - Live formatting operations and formatting undo/redo remain tracked in the collaboration follow-up below.
 
-### C2. Number format
+### C2. Number format (delivered)
 - Presets: General, Number (2 decimals), Percent, Currency, Date, Text. Plus custom format string later.
 - Display only: the stored value never changes; formulas keep using the raw value.
-- Edge: text in a number-formatted cell shows as is; formula errors show the error; very large and very small numbers; negative numbers; empty cells; Arabic-Indic digits (decision below).
+- Currency has no symbol; configuring a currency symbol is deferred. Digits are Western (0-9); Date displays as `yyyy-mm-dd`.
+- Text in a number-formatted cell shows as is; formula errors show the error; empty cells remain empty.
 - Acceptance: formatting table tests (value, format, expected text) for each preset including 0, negative, 1e15, 0.000001, empty, text, error; .xlsx round trip keeps the format code.
 
 ### C3. Borders
@@ -99,8 +100,8 @@ Order: C1 alignment, C2 number format, C3 borders. Each needs the same chain: ba
 2. Close with failed save: **ask Retry / Close anyway / Cancel**.
 3. Save as switches to the copy: **yes**.
 4. Row height with wrap text: **manual row-height editing only; defer wrapping and automatic fit**.
-5. Number format digits: **always Western digits (0-9)** (alternative: follow sheet direction).
-6. Currency symbol: **a setting with a default of none** (alternative: fixed EGP).
+5. Number format digits: **always Western digits (0-9)** (implemented in C2).
+6. Currency symbol: **none in C2**; making it configurable is deferred.
 
 ## Definition of Done per round
 Requirements met, tests written with the code, backend and Flutter suites green on your machine, regression list checked, no silent failures, this file and `docs/` updated, you accept it.

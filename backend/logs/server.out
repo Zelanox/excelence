@@ -38,3 +38,151 @@ INFO:     Waiting for application startup.
 INFO:     Application startup complete.
 INFO:     Uvicorn running on http://0.0.0.0:8000 (Press CTRL+C to quit)
 INFO:     127.0.0.1:61059 - "GET / HTTP/1.1" 401 Unauthorized
+2026-11-23 10:36:29,802 - INFO - config - Using config file E:\Projects\excelence\backend\utils\config.json
+2026-11-23 10:36:36,500 - INFO - discovery - Answering discovery questions on UDP port 8765
+INFO:     Started server process [15516]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://0.0.0.0:8000 (Press CTRL+C to quit)
+INFO:     127.0.0.1:60299 - "GET / HTTP/1.1" 401 Unauthorized
+INFO:     127.0.0.1:60489 - "GET / HTTP/1.1" 401 Unauthorized
+INFO:     192.168.10.56:60544 - "OPTIONS / HTTP/1.1" 200 OK
+INFO:     192.168.10.56:60544 - "GET / HTTP/1.1" 200 OK
+INFO:     192.168.10.56:60573 - "GET / HTTP/1.1" 200 OK
+INFO:     192.168.10.56:60573 - "GET / HTTP/1.1" 200 OK
+INFO:     192.168.10.56:60573 - "OPTIONS /app-state HTTP/1.1" 200 OK
+INFO:     192.168.10.56:60574 - "OPTIONS /app-state HTTP/1.1" 200 OK
+INFO:     192.168.10.56:60573 - "GET /app-state HTTP/1.1" 200 OK
+INFO:     192.168.10.56:60574 - "GET /app-state HTTP/1.1" 200 OK
+INFO:     192.168.10.56:60574 - "GET /app-state HTTP/1.1" 200 OK
+INFO:     192.168.10.56:60574 - "OPTIONS /app-state/preferences HTTP/1.1" 200 OK
+INFO:     192.168.10.56:60574 - "OPTIONS /documents/open HTTP/1.1" 200 OK
+INFO:     192.168.10.56:60573 - "POST /app-state/preferences HTTP/1.1" 200 OK
+2026-11-23 10:41:09,165 - INFO - document - Opened document test.xlsx
+2026-11-23 10:41:09,191 - INFO - sessions - Opened session 12f139bb8bf6c9d2 for test.xlsx
+INFO:     192.168.10.56:60574 - "POST /documents/open HTTP/1.1" 200 OK
+INFO:     192.168.10.56:60574 - "OPTIONS /spreadsheet/sheets HTTP/1.1" 200 OK
+INFO:     192.168.10.56:60574 - "GET /spreadsheet/sheets HTTP/1.1" 200 OK
+INFO:     192.168.10.56:60574 - "OPTIONS /spreadsheet/data HTTP/1.1" 200 OK
+INFO:     192.168.10.56:60574 - "GET /spreadsheet/data HTTP/1.1" 200 OK
+INFO:     192.168.10.56:60576 - "WebSocket /spreadsheet/live?document=12f139bb8bf6c9d2&client=49be091b72a0c5c21a2fead4&since=0&token=P3yZ4ARtm-JBDH4y" [accepted]
+INFO:     connection open
+INFO:     192.168.10.56:60575 - "OPTIONS /app-state HTTP/1.1" 200 OK
+INFO:     192.168.10.56:60575 - "GET /app-state HTTP/1.1" 200 OK
+INFO:     192.168.10.56:60590 - "OPTIONS /documents/browse?path= HTTP/1.1" 200 OK
+INFO:     192.168.10.56:60590 - "GET /documents/browse?path= HTTP/1.1" 200 OK
+INFO:     192.168.10.56:60590 - "OPTIONS /documents/close HTTP/1.1" 200 OK
+2026-11-23 10:41:24,597 - INFO - sessions - Released session 12f139bb8bf6c9d2 (test.xlsx)
+INFO:     192.168.10.56:60590 - "POST /documents/close HTTP/1.1" 200 OK
+2026-11-23 10:41:24,885 - INFO - document - Opened document #U0646#U0633#U062e #U0627#U062d#U062a#U064a#U0627#U0637#U064a #U0644#U0644#U0641#U0647#U0631#U0633 - Copy.xlsx
+2026-11-23 10:41:24,885 - INFO - sessions - Opened session c88fbfbdba76d3a5 for #U0646#U0633#U062e #U0627#U062d#U062a#U064a#U0627#U0637#U064a #U0644#U0644#U0641#U0647#U0631#U0633 - Copy.xlsx
+INFO:     192.168.10.56:60590 - "POST /documents/open HTTP/1.1" 200 OK
+INFO:     192.168.10.56:60590 - "GET /spreadsheet/sheets HTTP/1.1" 200 OK
+INFO:     192.168.10.56:60590 - "GET /spreadsheet/data HTTP/1.1" 200 OK
+INFO:     192.168.10.56:60595 - "WebSocket /spreadsheet/live?document=c88fbfbdba76d3a5&client=49be091b72a0c5c21a2fead4&since=0&token=P3yZ4ARtm-JBDH4y" [accepted]
+INFO:     connection open
+INFO:     192.168.10.56:60594 - "GET /documents/browse?path= HTTP/1.1" 200 OK
+2026-11-23 10:41:33,046 - INFO - sessions - Released session c88fbfbdba76d3a5 (#U0646#U0633#U062e #U0627#U062d#U062a#U064a#U0627#U0637#U064a #U0644#U0644#U0641#U0647#U0631#U0633 - Copy.xlsx)
+INFO:     192.168.10.56:60594 - "POST /documents/close HTTP/1.1" 200 OK
+2026-11-23 10:41:33,975 - INFO - document - Opened document \u0646\u0633\u062e \u0627\u062d\u062a\u064a\u0627\u0637\u064a \u0644\u0644\u0641\u0647\u0631\u0633 - Copy.xlsx
+2026-11-23 10:41:33,977 - INFO - sessions - Opened session 936a70a2efd3440f for \u0646\u0633\u062e \u0627\u062d\u062a\u064a\u0627\u0637\u064a \u0644\u0644\u0641\u0647\u0631\u0633 - Copy.xlsx
+INFO:     192.168.10.56:60594 - "POST /documents/open HTTP/1.1" 200 OK
+INFO:     192.168.10.56:60594 - "GET /spreadsheet/sheets HTTP/1.1" 200 OK
+INFO:     192.168.10.56:60594 - "GET /spreadsheet/data HTTP/1.1" 200 OK
+INFO:     192.168.10.56:60602 - "WebSocket /spreadsheet/live?document=936a70a2efd3440f&client=49be091b72a0c5c21a2fead4&since=0&token=P3yZ4ARtm-JBDH4y" [accepted]
+INFO:     connection open
+INFO:     192.168.10.56:60612 - "OPTIONS /spreadsheet/rows/height HTTP/1.1" 200 OK
+INFO:     192.168.10.56:60612 - "POST /spreadsheet/rows/height HTTP/1.1" 200 OK
+INFO:     192.168.10.56:60612 - "OPTIONS /spreadsheet/columns/width HTTP/1.1" 200 OK
+INFO:     192.168.10.56:60613 - "POST /spreadsheet/columns/width HTTP/1.1" 200 OK
+INFO:     192.168.10.56:60613 - "OPTIONS /documents/save?auto=true HTTP/1.1" 200 OK
+INFO:     192.168.10.56:60612 - "POST /documents/save?auto=true HTTP/1.1" 200 OK
+2026-11-23 10:41:49,090 - INFO - document - Saved document \u0646\u0633\u062e \u0627\u062d\u062a\u064a\u0627\u0637\u064a \u0644\u0644\u0641\u0647\u0631\u0633 - Copy.xlsx
+INFO:     192.168.10.56:60612 - "POST /spreadsheet/columns/width HTTP/1.1" 200 OK
+INFO:     192.168.10.56:60612 - "POST /documents/save?auto=true HTTP/1.1" 200 OK
+INFO:     192.168.10.56:60612 - "POST /spreadsheet/columns/width HTTP/1.1" 200 OK
+INFO:     192.168.10.56:60612 - "POST /spreadsheet/columns/width HTTP/1.1" 200 OK
+INFO:     192.168.10.56:60612 - "POST /documents/save?auto=true HTTP/1.1" 200 OK
+INFO:     192.168.10.56:60612 - "POST /spreadsheet/columns/width HTTP/1.1" 200 OK
+INFO:     192.168.10.56:60612 - "POST /documents/save?auto=true HTTP/1.1" 200 OK
+2026-11-23 10:41:59,731 - INFO - document - Saved document \u0646\u0633\u062e \u0627\u062d\u062a\u064a\u0627\u0637\u064a \u0644\u0644\u0641\u0647\u0631\u0633 - Copy.xlsx
+INFO:     192.168.10.56:60627 - "GET /app-state HTTP/1.1" 200 OK
+INFO:     192.168.10.56:60651 - "GET /app-state HTTP/1.1" 401 Unauthorized
+INFO:     192.168.10.56:60653 - "GET /app-state HTTP/1.1" 401 Unauthorized
+INFO:     192.168.10.56:60652 - "GET /app-state HTTP/1.1" 401 Unauthorized
+INFO:     192.168.10.56:60654 - "POST /app-state/preferences HTTP/1.1" 401 Unauthorized
+INFO:     192.168.10.56:60655 - "POST /documents/open HTTP/1.1" 401 Unauthorized
+INFO:     192.168.10.56:60656 - "POST /documents/open HTTP/1.1" 401 Unauthorized
+INFO:     192.168.10.56:62267 - "OPTIONS / HTTP/1.1" 200 OK
+INFO:     192.168.10.56:62267 - "GET / HTTP/1.1" 200 OK
+INFO:     192.168.10.56:62267 - "GET / HTTP/1.1" 200 OK
+INFO:     192.168.10.56:62267 - "OPTIONS /app-state HTTP/1.1" 200 OK
+INFO:     192.168.10.56:62268 - "OPTIONS /app-state HTTP/1.1" 200 OK
+INFO:     192.168.10.56:62268 - "GET /app-state HTTP/1.1" 200 OK
+INFO:     192.168.10.56:62268 - "GET /app-state HTTP/1.1" 200 OK
+INFO:     192.168.10.56:62268 - "GET /app-state HTTP/1.1" 200 OK
+INFO:     192.168.10.56:62268 - "OPTIONS /app-state/preferences HTTP/1.1" 200 OK
+INFO:     192.168.10.56:62268 - "OPTIONS /documents/open HTTP/1.1" 200 OK
+INFO:     192.168.10.56:62267 - "POST /app-state/preferences HTTP/1.1" 200 OK
+2026-11-23 11:15:50,144 - INFO - sessions - Released session 936a70a2efd3440f (\u0646\u0633\u062e \u0627\u062d\u062a\u064a\u0627\u0637\u064a \u0644\u0644\u0641\u0647\u0631\u0633 - Copy.xlsx)
+2026-11-23 11:15:53,753 - INFO - document - Opened document \u0646\u0633\u062e \u0627\u062d\u062a\u064a\u0627\u0637\u064a \u0644\u0644\u0641\u0647\u0631\u0633 - Copy.xlsx
+2026-11-23 11:15:53,755 - INFO - sessions - Opened session 936a70a2efd3440f for \u0646\u0633\u062e \u0627\u062d\u062a\u064a\u0627\u0637\u064a \u0644\u0644\u0641\u0647\u0631\u0633 - Copy.xlsx
+INFO:     192.168.10.56:62268 - "POST /documents/open HTTP/1.1" 200 OK
+INFO:     192.168.10.56:62268 - "OPTIONS /spreadsheet/sheets HTTP/1.1" 200 OK
+INFO:     192.168.10.56:62268 - "GET /spreadsheet/sheets HTTP/1.1" 200 OK
+INFO:     192.168.10.56:62268 - "OPTIONS /spreadsheet/data HTTP/1.1" 200 OK
+INFO:     192.168.10.56:62268 - "GET /spreadsheet/data HTTP/1.1" 200 OK
+INFO:     192.168.10.56:62272 - "WebSocket /spreadsheet/live?document=936a70a2efd3440f&client=5b10971c5815ad64a497904f&since=0&token=P3yZ4ARtm-JBDH4y" [accepted]
+INFO:     connection open
+INFO:     192.168.10.56:62451 - "OPTIONS /app-state HTTP/1.1" 200 OK
+INFO:     192.168.10.56:62452 - "OPTIONS /app-state HTTP/1.1" 200 OK
+INFO:     192.168.10.56:62453 - "OPTIONS /app-state HTTP/1.1" 200 OK
+INFO:     192.168.10.56:62451 - "GET /app-state HTTP/1.1" 200 OK
+INFO:     192.168.10.56:62453 - "GET /app-state HTTP/1.1" 200 OK
+INFO:     192.168.10.56:62453 - "GET /app-state HTTP/1.1" 200 OK
+INFO:     192.168.10.56:62453 - "OPTIONS /app-state/preferences HTTP/1.1" 200 OK
+INFO:     192.168.10.56:62453 - "OPTIONS /documents/open HTTP/1.1" 200 OK
+INFO:     192.168.10.56:62451 - "POST /app-state/preferences HTTP/1.1" 200 OK
+2026-11-23 11:18:42,931 - INFO - sessions - Released session 936a70a2efd3440f (\u0646\u0633\u062e \u0627\u062d\u062a\u064a\u0627\u0637\u064a \u0644\u0644\u0641\u0647\u0631\u0633 - Copy.xlsx)
+2026-11-23 11:18:43,679 - INFO - document - Opened document \u0646\u0633\u062e \u0627\u062d\u062a\u064a\u0627\u0637\u064a \u0644\u0644\u0641\u0647\u0631\u0633 - Copy.xlsx
+2026-11-23 11:18:43,691 - INFO - sessions - Opened session 936a70a2efd3440f for \u0646\u0633\u062e \u0627\u062d\u062a\u064a\u0627\u0637\u064a \u0644\u0644\u0641\u0647\u0631\u0633 - Copy.xlsx
+INFO:     192.168.10.56:62452 - "POST /documents/open HTTP/1.1" 200 OK
+INFO:     192.168.10.56:62452 - "OPTIONS /spreadsheet/sheets HTTP/1.1" 200 OK
+INFO:     192.168.10.56:62452 - "GET /spreadsheet/sheets HTTP/1.1" 200 OK
+INFO:     192.168.10.56:62452 - "OPTIONS /spreadsheet/data HTTP/1.1" 200 OK
+INFO:     192.168.10.56:62452 - "GET /spreadsheet/data HTTP/1.1" 200 OK
+INFO:     192.168.10.56:62457 - "WebSocket /spreadsheet/live?document=936a70a2efd3440f&client=a0dd739dca7b2db8e21ec5a3&since=0&token=P3yZ4ARtm-JBDH4y" [accepted]
+INFO:     connection open
+INFO:     192.168.10.56:62454 - "OPTIONS /app-state HTTP/1.1" 200 OK
+INFO:     192.168.10.56:62454 - "GET /app-state HTTP/1.1" 200 OK
+INFO:     192.168.10.53:61679 - "GET /app-state HTTP/1.1" 401 Unauthorized
+INFO:     192.168.10.53:61681 - "GET /app-state HTTP/1.1" 401 Unauthorized
+INFO:     192.168.10.53:61680 - "GET /app-state HTTP/1.1" 401 Unauthorized
+INFO:     192.168.10.53:61682 - "POST /app-state/preferences HTTP/1.1" 401 Unauthorized
+INFO:     192.168.10.53:61683 - "POST /documents/open HTTP/1.1" 401 Unauthorized
+INFO:     192.168.10.53:61684 - "POST /documents/open HTTP/1.1" 401 Unauthorized
+INFO:     192.168.10.56:52478 - "GET /app-state HTTP/1.1" 401 Unauthorized
+INFO:     192.168.10.56:52479 - "GET /app-state HTTP/1.1" 401 Unauthorized
+INFO:     192.168.10.56:52480 - "GET /app-state HTTP/1.1" 401 Unauthorized
+INFO:     192.168.10.56:52482 - "POST /documents/open HTTP/1.1" 401 Unauthorized
+INFO:     192.168.10.56:52481 - "POST /app-state/preferences HTTP/1.1" 401 Unauthorized
+INFO:     192.168.10.56:52483 - "POST /documents/open HTTP/1.1" 401 Unauthorized
+INFO:     192.168.10.53:61718 - "GET /app-state HTTP/1.1" 401 Unauthorized
+INFO:     192.168.10.53:61720 - "GET /app-state HTTP/1.1" 401 Unauthorized
+INFO:     192.168.10.53:61719 - "GET /app-state HTTP/1.1" 401 Unauthorized
+INFO:     192.168.10.53:61721 - "POST /app-state/preferences HTTP/1.1" 401 Unauthorized
+INFO:     192.168.10.53:61722 - "POST /documents/open HTTP/1.1" 401 Unauthorized
+INFO:     192.168.10.53:61723 - "POST /documents/open HTTP/1.1" 401 Unauthorized
+INFO:     192.168.10.53:61726 - "GET / HTTP/1.1" 401 Unauthorized
+INFO:     192.168.10.53:61737 - "GET /app-state HTTP/1.1" 401 Unauthorized
+INFO:     192.168.10.53:61738 - "GET /app-state HTTP/1.1" 401 Unauthorized
+INFO:     192.168.10.53:61739 - "GET /app-state HTTP/1.1" 401 Unauthorized
+INFO:     192.168.10.53:61740 - "POST /app-state/preferences HTTP/1.1" 401 Unauthorized
+INFO:     192.168.10.53:61741 - "POST /documents/open HTTP/1.1" 401 Unauthorized
+INFO:     192.168.10.53:61742 - "POST /documents/open HTTP/1.1" 401 Unauthorized
+INFO:     192.168.10.53:61745 - "GET /app-state HTTP/1.1" 401 Unauthorized
+INFO:     192.168.10.53:61746 - "GET /app-state HTTP/1.1" 401 Unauthorized
+INFO:     192.168.10.53:61747 - "GET /app-state HTTP/1.1" 401 Unauthorized
+INFO:     192.168.10.53:61749 - "POST /documents/open HTTP/1.1" 401 Unauthorized
+INFO:     192.168.10.53:61748 - "POST /app-state/preferences HTTP/1.1" 401 Unauthorized
+INFO:     192.168.10.53:61750 - "POST /documents/open HTTP/1.1" 401 Unauthorized

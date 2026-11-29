@@ -15,7 +15,12 @@ from backend.models.spreadsheet_status import DocumentInfo, SpreadsheetData, Spr
 from backend.utils.config import DOCUMENTS_FOLDER
 from backend.utils.logger import get_logger
 
-from backend.models.cell_style import NO_FILL, CellStyle
+from backend.models.cell_style import (
+    NO_FILL,
+    NUMBER_FORMATS_BY_CODE,
+    NUMBER_FORMAT_CODES,
+    CellStyle,
+)
 from backend.storage.app_state import AppState
 from backend.models.sheet_appearance import SheetAppearance
 from backend.models.spreadsheet import Spreadsheet
@@ -1804,7 +1809,7 @@ class Document:
 
     def _write_text_styles(self, worksheet: Any, dataframe: pd.DataFrame, sheet_model: Sheet) -> None:
         """
-        Write a sheet's cell styles (fonts and fills) onto its worksheet.
+        Write a sheet's cell styles onto its worksheet.
 
         Must run AFTER the worksheet's rows have been (re)written, since
         write_sheet clears every cell - and its styles - first. The sheet
@@ -1848,6 +1853,11 @@ class Document:
         def apply(cell: Any, style: CellStyle) -> None:
             if self._has_font_fields(style):
                 cell.font = font_for(style)
+
+            number_format = NUMBER_FORMAT_CODES.get(style.number_format)
+
+            if number_format is not None:
+                cell.number_format = number_format
 
             fill = fill_for(style)
 
@@ -1929,13 +1939,26 @@ class Document:
         for row in worksheet.iter_rows(min_row=2, max_col=len(columns)):
             for cell in row:
                 if not cell.has_style:
+                    found: dict[str, Any] = {}
+                    number_format = NUMBER_FORMATS_BY_CODE.get(cell.number_format)
+
+                    if (
+                        number_format is not None
+                        and number_format
+                        != (effective.number_format or "general")
+                    ):
+                        found["number_format"] = number_format
+
                     # With a default fill in force every ordinary cell
                     # carries it, so a cell with no style at all can only
                     # be one that was explicitly cleared to "no fill".
                     if effective.background not in (None, NO_FILL):
+                        found["background"] = NO_FILL
+
+                    if found:
                         overrides.setdefault(cell.row - 2, {})[
                             columns[cell.column - 1]
-                        ] = CellStyle(background=NO_FILL)
+                        ] = CellStyle.from_dict(found)
 
                     continue
 
@@ -1952,6 +1975,14 @@ class Document:
         """The style fields in which ``cell`` differs from the ``effective`` base."""
         font = cell.font
         found: dict[str, Any] = {}
+
+        number_format = NUMBER_FORMATS_BY_CODE.get(cell.number_format)
+
+        if (
+            number_format is not None
+            and number_format != (effective.number_format or "general")
+        ):
+            found["number_format"] = number_format
 
         for field_name, value in (
             ("bold", bool(font.b)),

@@ -8,8 +8,8 @@ import '../../models/sheet_model.dart';
 ///
 /// The number itself is pure/stateless - a row's NUMBER never changes
 /// based on spreadsheet content or selection, only its position (handled
-/// by the parent grid re-laying-out on insert/delete). Right-clicking
-/// shows row actions, and dragging the bottom edge resizes it.
+/// by the parent grid re-laying-out on insert/delete). Secondary-clicking
+/// or long-pressing shows row actions; dragging the bottom edge resizes it.
 class GridRowHeader extends StatelessWidget {
   const GridRowHeader({
     super.key,
@@ -28,9 +28,7 @@ class GridRowHeader extends StatelessWidget {
       await spreadsheetController.deleteRow(index: rowIndex);
     } catch (error) {
       messenger.showSnackBar(
-        SnackBar(
-          content: Text('$failedDeletePrefix$error'),
-        ),
+        SnackBar(content: Text('$failedDeletePrefix$error')),
       );
     }
   }
@@ -192,6 +190,8 @@ class GridRowHeader extends StatelessWidget {
 
     return GestureDetector(
       onSecondaryTapDown: (details) =>
+          _showContextMenu(context, details.globalPosition),
+      onLongPressStart: (details) =>
           _showContextMenu(context, details.globalPosition),
       child: Stack(
         fit: StackFit.expand,

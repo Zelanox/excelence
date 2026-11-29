@@ -618,6 +618,29 @@ def test_a_style_with_a_bad_field_value_or_shape_is_refused_before_anything_chan
         assert controller.rtl() is False                      # the set_rtl before the bad op was not applied either
 
 
+def test_number_format_is_supported_by_collaboration_style_operations():
+    with tempfile.TemporaryDirectory() as folder:
+        controller = make_controller(folder)
+        rows, columns, sheet = ids(controller)
+
+        run(
+            controller,
+            batch(sheet, style_op(rows, columns, {"number_format": "percent"})),
+        )
+        assert {
+            tuple(sorted(style.items()))
+            for style in styled_cells(controller).values()
+        } == {(("number_format", "percent"),)}
+
+        error = refused(
+            lambda: run(
+                controller,
+                batch(sheet, style_op(rows, columns, {"number_format": "custom"})),
+            )
+        )
+        assert error.code == INVALID_VALUE
+
+
 def test_a_style_op_needs_a_style_or_a_reset_and_well_formed_ranges():
     with tempfile.TemporaryDirectory() as folder:
         controller = make_controller(folder)

@@ -215,6 +215,10 @@ class _SheetTabsState extends State<SheetTabs> {
 
   @override
   Widget build(BuildContext context) {
+    final touchLayout =
+        Theme.of(context).platform == TargetPlatform.android ||
+        Theme.of(context).platform == TargetPlatform.iOS;
+
     return AnimatedBuilder(
       animation: widget.spreadsheetController,
       builder: (context, _) {
@@ -223,7 +227,7 @@ class _SheetTabsState extends State<SheetTabs> {
         final activeName = spreadsheet?.activeSheet.name;
 
         return Container(
-          height: 32,
+          height: touchLayout ? 52 : 32,
           width: double.infinity,
           decoration: BoxDecoration(
             color: Theme.of(context).colorScheme.surface,
@@ -240,6 +244,7 @@ class _SheetTabsState extends State<SheetTabs> {
                         name: sheetName,
                         isActive: sheetName == activeName,
                         isRenaming: sheetName == _renamingSheet,
+                        touchLayout: touchLayout,
                         renameController: sheetName == _renamingSheet
                             ? _renameTextController
                             : null,
@@ -258,6 +263,9 @@ class _SheetTabsState extends State<SheetTabs> {
               IconButton(
                 icon: const Icon(Icons.add, size: 18),
                 tooltip: appText(context, 'Add sheet'),
+                constraints: touchLayout
+                    ? const BoxConstraints(minWidth: 48, minHeight: 48)
+                    : null,
                 onPressed: _addSheet,
               ),
             ],
@@ -273,6 +281,7 @@ class _SheetTab extends StatelessWidget {
     required this.name,
     required this.isActive,
     required this.isRenaming,
+    required this.touchLayout,
     required this.renameController,
     required this.renameFocusNode,
     required this.onTap,
@@ -284,6 +293,7 @@ class _SheetTab extends StatelessWidget {
   final String name;
   final bool isActive;
   final bool isRenaming;
+  final bool touchLayout;
   final TextEditingController? renameController;
   final FocusNode? renameFocusNode;
   final VoidCallback onTap;
@@ -296,13 +306,20 @@ class _SheetTab extends StatelessWidget {
     return GestureDetector(
       onTap: isRenaming ? null : onTap,
       onDoubleTap: onDoubleTap,
+      onLongPressStart: (details) => onSecondaryTapDown(details.globalPosition),
       onSecondaryTapDown: (details) =>
           onSecondaryTapDown(details.globalPosition),
       child: Container(
-        margin: const EdgeInsets.symmetric(horizontal: 2, vertical: 4),
+        margin: EdgeInsets.symmetric(
+          horizontal: 2,
+          vertical: touchLayout ? 2 : 4,
+        ),
         padding: const EdgeInsets.symmetric(horizontal: 12),
         alignment: Alignment.center,
-        constraints: const BoxConstraints(minWidth: 72),
+        constraints: BoxConstraints(
+          minWidth: 72,
+          minHeight: touchLayout ? 44 : 0,
+        ),
         decoration: BoxDecoration(
           color: isActive
               ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.12)

@@ -108,6 +108,8 @@ def test_cell_style_rejects_invalid_values():
         {"color": 123456},
         {"horizontal_alignment": "middle"},
         {"vertical_alignment": "left"},
+        {"number_format": "custom"},
+        {"number_format": []},
         {"nope": True},
     ):
         assert empty.apply_patch(bad) is None, bad
@@ -203,6 +205,49 @@ def test_style_survives_edit_save_and_reload_as_real_fonts():
         assert font.color.rgb[-6:] == "FF0000"
         alignment = load_workbook(os.path.join(folder, "t.xlsx"))["Sheet1"]["A3"].alignment
         assert (alignment.horizontal, alignment.vertical) == ("center", "top")
+
+
+def test_number_formats_roundtrip_as_excel_codes():
+    from backend.models.cell_style import NUMBER_FORMAT_CODES
+
+    with tempfile.TemporaryDirectory() as folder:
+        headers = ("General", "Number", "Percent", "Currency", "Date", "Text")
+        c = make_controller(
+            folder,
+            rows=[[12.5, 12.5, 12.5, 12.5, 0, 12.5]],
+            header=headers,
+        )
+        assert c.set_text_defaults({"number_format": "number"}) is True
+
+        for column, preset in enumerate(
+            ("general", "number", "percent", "currency", "date", "text")
+        ):
+            assert c.set_cell_style(
+                0, column, 0, column, {"number_format": preset}
+            ) is True
+
+        assert c.save_document() is True
+        worksheet = load_workbook(os.path.join(folder, "t.xlsx"))["Sheet1"]
+        assert [
+            worksheet.cell(row=2, column=column).number_format
+            for column in range(1, len(headers) + 1)
+        ] == [
+            NUMBER_FORMAT_CODES[preset]
+            for preset in ("general", "number", "percent", "currency", "date", "text")
+        ]
+
+        fresh = reopen(c, folder)
+        assert fresh.text_defaults() == {"number_format": "number"}
+        assert styles(fresh) == {
+            (0, 0): {"number_format": "general"},
+            (0, 2): {"number_format": "percent"},
+            (0, 3): {"number_format": "currency"},
+            (0, 4): {"number_format": "date"},
+            (0, 5): {"number_format": "text"},
+        }
+        assert [fresh.cell_value(0, column) for column in range(4)] == ["12.5"] * 4
+        assert float(fresh.cell_value(0, 4)) == 0
+        assert fresh.cell_value(0, 5) == "12.5"
 
 
 def test_removed_override_leaves_no_stale_font_in_file():

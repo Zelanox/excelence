@@ -5,6 +5,7 @@ import '../../controllers/spreadsheet_controller.dart';
 import '../../controllers/viewport_controller.dart';
 import '../../fonts/font_catalog.dart';
 import '../../models/cell_position.dart';
+import '../../models/cell_number_formatter.dart';
 import '../../models/selection_model.dart';
 
 /// A single spreadsheet cell.
@@ -37,6 +38,10 @@ class GridCell extends StatefulWidget {
     this.onDragStart,
     this.onDragEnter,
     this.onDragEnd,
+    this.enableTouchRangeSelection = false,
+    this.onTouchRangeDragStart,
+    this.onTouchRangeDragUpdate,
+    this.onTouchRangeDragEnd,
     this.isFormulaReferencePickingActive = false,
     this.onCellTapDuringFormulaEdit,
     this.onFormulaEditingChanged,
@@ -72,6 +77,14 @@ class GridCell extends StatefulWidget {
 
   /// Called when the drag gesture ends (mouse-up) on this cell.
   final VoidCallback? onDragEnd;
+
+  /// Touch devices use a long-press before dragging to select a range, so
+  /// ordinary one-finger drags remain available for scrolling the grid.
+  final bool enableTouchRangeSelection;
+  final void Function(int row, int column, double localY, double globalY)?
+  onTouchRangeDragStart;
+  final ValueChanged<Offset>? onTouchRangeDragUpdate;
+  final VoidCallback? onTouchRangeDragEnd;
 
   /// True when SOME cell elsewhere in the grid is actively being edited
   /// with formula text (starting with "="). While true, a plain tap on
@@ -392,6 +405,10 @@ class _GridCellState extends State<GridCell> {
           row: widget.row,
         );
         final effectiveTextStyle = cell.style.mergedOver(sheet.textDefaults);
+        final displayValue = formatCellValue(
+          cell.value,
+          effectiveTextStyle.numberFormat,
+        );
         final cellTextStyle = readableOnFill(
           resolveCellTextStyle(effectiveTextStyle),
           fill,
@@ -548,22 +565,42 @@ class _GridCellState extends State<GridCell> {
                 widget.gridFocusNode.requestFocus();
               }
             },
-            onPanStart: widget.isFormulaReferencePickingActive
-                ? (_) {
-                    widget.onReferenceRangeDragStart?.call(
-                      widget.row,
-                      widget.column,
-                    );
-                  }
+            onLongPressStart: widget.enableTouchRangeSelection
+                ? (details) => widget.onTouchRangeDragStart?.call(
+                    widget.row,
+                    widget.column,
+                    details.localPosition.dy,
+                    details.globalPosition.dy,
+                  )
+                : null,
+            onLongPressMoveUpdate: widget.enableTouchRangeSelection
+                ? (details) => widget.onTouchRangeDragUpdate?.call(
+                    details.globalPosition,
+                  )
+                : null,
+            onLongPressEnd: widget.enableTouchRangeSelection
+                ? (_) => widget.onTouchRangeDragEnd?.call()
+                : null,
+            onPanStart: widget.enableTouchRangeSelection
+                ? null
                 : (_) {
-                    widget.onDragStart?.call(widget.row, widget.column);
+                    if (widget.isFormulaReferencePickingActive) {
+                      widget.onReferenceRangeDragStart?.call(
+                        widget.row,
+                        widget.column,
+                      );
+                    } else {
+                      widget.onDragStart?.call(widget.row, widget.column);
+                    }
                   },
-            onPanEnd: widget.isFormulaReferencePickingActive
-                ? (_) {
-                    widget.onReferenceRangeDragEnd?.call();
-                  }
+            onPanEnd: widget.enableTouchRangeSelection
+                ? null
                 : (_) {
-                    widget.onDragEnd?.call();
+                    if (widget.isFormulaReferencePickingActive) {
+                      widget.onReferenceRangeDragEnd?.call();
+                    } else {
+                      widget.onDragEnd?.call();
+                    }
                   },
             child:
                 ValueListenableBuilder<
@@ -617,7 +654,7 @@ class _GridCellState extends State<GridCell> {
                       alignment: cellAlignment,
                       padding: const EdgeInsets.symmetric(horizontal: 4),
                       child: Text(
-                        cell.value,
+                        displayValue,
                         overflow: TextOverflow.ellipsis,
                         maxLines: 1,
                         textAlign: textAlignment,

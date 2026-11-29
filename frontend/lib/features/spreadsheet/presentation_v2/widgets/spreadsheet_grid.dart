@@ -8,6 +8,7 @@ import '../../controllers/spreadsheet_controller.dart';
 import '../../controllers/viewport_controller.dart';
 import '../../fonts/font_catalog.dart';
 import '../../models/cell_position.dart';
+import '../../models/cell_number_formatter.dart';
 import '../../models/sheet_model.dart';
 import '../../models/text_style_spec.dart';
 import '../actions/text_format_actions.dart';
@@ -79,6 +80,7 @@ class _SpreadsheetGridState extends State<SpreadsheetGrid> {
   // scrolled to" rather than letting two representations drift apart.
   final ScrollController _verticalController = ScrollController();
   final ScrollController _horizontalController = ScrollController();
+  final GlobalKey _tableViewKey = GlobalKey();
 
   // Whether a column header is currently mid-rename (its own inline
   // TextField is showing and owns keyboard input). Column-header renaming
@@ -104,6 +106,10 @@ class _SpreadsheetGridState extends State<SpreadsheetGrid> {
   // produces is written to viewportController as the drag happens, which
   // IS the shared state other widgets (GridCell) read from.
   bool _isDragging = false;
+  int? _touchAnchorRow;
+  double? _touchAnchorLocalY;
+  double? _touchAnchorGlobalY;
+  double? _touchAnchorScrollY;
 
   // True while the actively-editing cell's in-progress text is a formula
   // (starts with "="). Reported UP from the editing GridCell (which is
@@ -218,6 +224,151 @@ class _SpreadsheetGridState extends State<SpreadsheetGrid> {
 
   void _handleDragEnd() {
     _isDragging = false;
+  }
+
+  void _handleTouchRangeDragStart(
+    int row,
+    int column,
+    double localY,
+    double globalY,
+  ) {
+    if (widget.viewportController.isEditing && !_isEditingFormula) {
+      return;
+    }
+
+    if (_isEditingFormula) {
+      _handleReferenceRangeDragStart(row, column);
+    } else {
+      _handleDragStart(row, column);
+    }
+
+    _touchAnchorRow = row;
+    _touchAnchorLocalY = localY;
+    _touchAnchorGlobalY = globalY;
+    _touchAnchorScrollY = _verticalController.hasClients
+        ? _verticalController.offset
+        : 0;
+  }
+
+  void _handleTouchRangeDragUpdate(Offset globalPosition) {
+    final position = _cellPositionAt(globalPosition);
+    if (position == null) {
+      return;
+    }
+
+    if (_isDraggingReferenceRange) {
+      _handleReferenceRangeDragEnter(position.row, position.column);
+    } else {
+      _handleDragEnter(position.row, position.column);
+    }
+  }
+
+  void _handleTouchRangeDragEnd() {
+    if (_isDraggingReferenceRange) {
+      _handleReferenceRangeDragEnd();
+    } else {
+      _handleDragEnd();
+    }
+    _touchAnchorRow = null;
+    _touchAnchorLocalY = null;
+    _touchAnchorGlobalY = null;
+    _touchAnchorScrollY = null;
+  }
+
+  CellPosition? _cellPositionAt(Offset globalPosition) {
+    final sheet = widget.spreadsheetController.spreadsheet?.activeSheet;
+    final renderObject = _tableViewKey.currentContext?.findRenderObject();
+    if (sheet == null || renderObject is! RenderBox || !renderObject.hasSize) {
+      return null;
+    }
+
+    final local = renderObject.globalToLocal(globalPosition);
+    if (local.dx < 0 ||
+        local.dx >= renderObject.size.width ||
+        local.dy < SpreadsheetGrid.headerSize ||
+        local.dy >= renderObject.size.height) {
+      return null;
+    }
+
+    final anchorRow = _touchAnchorRow;
+    final anchorLocalY = _touchAnchorLocalY;
+    final anchorGlobalY = _touchAnchorGlobalY;
+    final anchorScrollY = _touchAnchorScrollY;
+    if (anchorRow == null ||
+        anchorLocalY == null ||
+        anchorGlobalY == null ||
+        anchorScrollY == null) {
+      return null;
+    }
+
+    final currentScrollY = _verticalController.hasClients
+        ? _verticalController.offset
+        : 0;
+    var rowOffset =
+        anchorLocalY +
+        globalPosition.dy -
+        anchorGlobalY +
+        currentScrollY -
+        anchorScrollY;
+    var row = anchorRow;
+
+    while (rowOffset < 0 && row > 0) {
+      row--;
+      rowOffset += sheet.rowHeightForViewRow(
+        row,
+        defaultHeight: SpreadsheetGrid.rowHeight,
+      );
+    }
+    while (row < sheet.rows.length) {
+      final rowHeight = sheet.rowHeightForViewRow(
+        row,
+        defaultHeight: SpreadsheetGrid.rowHeight,
+      );
+      if (rowOffset < rowHeight) {
+        break;
+      }
+      rowOffset -= rowHeight;
+      row++;
+    }
+    if (row >= sheet.rows.length) {
+      return null;
+    }
+
+    final column = _dataColumnAt(local.dx, sheet.isRtl);
+    return column == null ? null : CellPosition(row: row, column: column);
+  }
+
+  int? _dataColumnAt(double localX, bool isRtl) {
+    final horizontalOffset = _horizontalController.hasClients
+        ? _horizontalController.offset
+        : 0.0;
+
+    if (!isRtl) {
+      var remaining = localX - SpreadsheetGrid.headerSize + horizontalOffset;
+      for (var column = 0; column < _currentColumnCount(); column++) {
+        final width = _columnWidth(column);
+        if (remaining < width) {
+          return remaining < 0 ? null : column;
+        }
+        remaining -= width;
+      }
+      return null;
+    }
+
+    var remaining = localX + horizontalOffset - SpreadsheetGrid.addHandleSize;
+    for (
+      var tableColumn = 1;
+      tableColumn <= _currentColumnCount();
+      tableColumn++
+    ) {
+      final column = _dataColumnForTableColumn(tableColumn, isRtl: true)!;
+      final width = _columnWidth(column);
+      if (remaining < width) {
+        return remaining < 0 ? null : column;
+      }
+      remaining -= width;
+    }
+    return null;
   }
 
   String _referenceFor(int row, int column) {
@@ -551,25 +702,24 @@ class _SpreadsheetGridState extends State<SpreadsheetGrid> {
       }
 
       final cell = row.cells[column];
-      final text = cell.value;
+      final style = cell.style.mergedOver(sheet.textDefaults);
+      final text = formatCellValue(cell.value, style.numberFormat);
 
       if (text.isEmpty) {
         continue;
       }
 
       if (longest.length < _fitCandidateCount) {
-        longest.add((text, cell.style));
+        longest.add((text, style));
         longest.sort(byLength);
       } else if (text.length > longest.first.$1.length) {
-        longest[0] = (text, cell.style);
+        longest[0] = (text, style);
         longest.sort(byLength);
       }
     }
 
     for (final (text, style) in longest) {
-      final textStyle = resolveCellTextStyle(
-        style.mergedOver(sheet.textDefaults),
-      );
+      final textStyle = resolveCellTextStyle(style);
       final width = measure(text, textStyle);
 
       if (width > widest) {
@@ -981,6 +1131,7 @@ class _SpreadsheetGridState extends State<SpreadsheetGrid> {
                                 ? constraints.maxHeight
                                 : null,
                             child: TableView.builder(
+                              key: _tableViewKey,
                               pinnedRowCount: 1,
                               pinnedColumnCount: sheet.isRtl ? 0 : 1,
                               verticalDetails: ScrollableDetails.vertical(
@@ -1152,6 +1303,17 @@ class _SpreadsheetGridState extends State<SpreadsheetGrid> {
                                     onDragStart: _handleDragStart,
                                     onDragEnter: _handleDragEnter,
                                     onDragEnd: _handleDragEnd,
+                                    enableTouchRangeSelection:
+                                        Theme.of(context).platform ==
+                                            TargetPlatform.android ||
+                                        Theme.of(context).platform ==
+                                            TargetPlatform.iOS,
+                                    onTouchRangeDragStart:
+                                        _handleTouchRangeDragStart,
+                                    onTouchRangeDragUpdate:
+                                        _handleTouchRangeDragUpdate,
+                                    onTouchRangeDragEnd:
+                                        _handleTouchRangeDragEnd,
                                     isFormulaReferencePickingActive:
                                         _isEditingFormula,
                                     onCellTapDuringFormulaEdit:

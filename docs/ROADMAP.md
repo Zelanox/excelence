@@ -14,15 +14,11 @@ Kept in step with what is built. "Delivered" means written and sent, not yet con
 - Offline Whisper speech to text for PC (toolbar microphone, Tools menu item, Ctrl+Shift+M, and voice search). The multilingual small model supports Arabic, is downloaded once on first use (~460 MB), and audio is transcribed on-device. Arabic is the default recognition language. Dictated text lands in the cell editor; Enter keeps it, Esc discards it. Targets Windows and macOS; declines while a cell is already being edited (Windows voice typing, Win+H, works inside the editor). Live recognition still needs verification on the target machine.
 - Fix: opening a document from the "No document open" screen now shows the spinner.
 
-## Current focus: wrap up and package this version
-Only speech to text was added before packaging (done, above). Then:
-1. **Server that keeps running in the background** - delivered (`docs/BACKGROUND_SERVER.md`): start / stop / restart / status / logs, PID file, settings file `excelence.env`, optional start at Windows log-on. Tested in the sandbox including real detached processes on Linux; the Windows parts need his run.
-2. Build the server as an executable (PyInstaller; never run yet) and check it starts from a clean folder.
-3. Build the Windows app and the Android APK (with the server address; see "Open decisions").
-4. Release checklist and a smoke test of the packaged version (create, edit, save, close, reopen; two devices).
+## Current focus: UI round C2 - number format
+General, Number, Percent, Currency, Date, and Text presets are implemented in the toolbar, client display, style model, collaboration operations, and XLSX persistence. Formatting changes display only; cell values and formulas keep using the raw value. Targeted backend (122) and Flutter (24) tests pass. Currency has no symbol, digits are Western, and Date displays as `yyyy-mm-dd`; configurable currency symbols are deferred. Real-device verification of the preceding mobile UX work is still pending.
 
-## After packaging, in order
-1. **UI round C1 - alignment and manual row height** delivered; wrap and auto-fit remain deferred. Then **C2 number format**, then **C3 borders**. Requirements: `docs/UI_REQUIREMENTS.md`.
+## After mobile UX, in order
+1. **UI round C1 - alignment and manual row height** and **C2 number format** delivered; wrap and auto-fit remain deferred. Next: **C3 borders**. Requirements: `docs/UI_REQUIREMENTS.md`.
 2. Phase 5b-5: row / column / sheet changes as live ops; a sheet per person instead of one shared active sheet.
 3. Phase 5b-6: send and apply formatting ops in the app.
 4. Ops record the values they replaced (needed before per-user undo).
@@ -43,8 +39,11 @@ Requirements are written before any of these are built.
 **PC**
 - Speech to text improvements: choice of language (Arabic), dictating while a cell is being edited, live partial text. (The first version is delivered; mobile keyboards already offer dictation, revisit later.)
 
-**Mobile** (all mobile-specific work comes after this release)
-- Touch gestures. Known problem from his phone test: drag-selecting cells does not work. Needs a design for select, extend selection, scroll and zoom by touch.
+**Mobile**
+- Selection: touch range selection is implemented as long-press and drag so ordinary one-finger swipes remain available for scrolling. Needs real-device verification.
+- Row/column and sheet actions: long-press opens the existing action menu; sheet tabs and Add sheet have larger touch targets. Needs real-device verification.
+- Toolbar controls and top menus have larger touch targets on Android/iOS. The mobile status bar prioritizes save state, a larger quick-add-row field, and a compact live indicator; sheet name is already shown by the tabs, so zoom text is omitted from this narrow layout.
+- The mobile-focused menu, toolbar, and status bar need real-device verification.
 
 ## Later
 - Per-user undo through inverse operations (phase 6).
