@@ -9,7 +9,7 @@ Three work items, in this order: **A** toolbar fits any width, **B** File menu, 
 - Toolbar (`toolbar.dart`): one fixed `Row`, 48 px high: bold, italic, underline, strikethrough, text color, fill color, "Font..." button, spacer, Settings. It overflows on a phone.
 - File menu (`app_menu_bar.dart`): New, Open..., Save only. Edit, View, Insert, Data, Tools, Help are plain text.
 - Backend document routes: create, upload, open, rename, save, reload, close, delete. **No "save as" / copy route.** Rename and delete are refused while the file is open in a shared session.
-- Cell style (`CellStyle`, `TextStyleSpec`): bold, italic, underline, strikethrough, font family, font size, color, background. **No alignment, number format or borders anywhere** (backend model, xlsx read/write, ops, client, grid).
+- Cell style (`CellStyle`, `TextStyleSpec`): text styling, fill, alignment, number format, and per-side borders. C1/C2 are delivered; C3 border styling is tracked below.
 
 ---
 
@@ -84,10 +84,11 @@ Order: C1 alignment, C2 number format, C3 borders. Each needs the same chain: ba
 - Acceptance: formatting table tests (value, format, expected text) for each preset including 0, negative, 1e15, 0.000001, empty, text, error; .xlsx round trip keeps the format code.
 
 ### C3. Borders
-- Per cell: top, right, bottom, left, each with style (thin, medium, none) and color. Presets: all, outer, none.
-- RTL: sides are physical.
-- Edge: shared edge between two cells (the later write wins, stored on both so removal is clean); grid line color interaction; performance with 100k bordered cells.
-- Acceptance: round trip through .xlsx; render test; remote sync; benchmark shows no regression on open of 10k rows.
+- Per cell: top, right, bottom, left, each with style (thin, medium, none) and optional six-digit color. Sides inherit independently from sheet defaults; reset clears an override. Presets: all, outer, none, thin, and medium; border color is selectable.
+- RTL: sides are physical. Outer-border actions mirror the corresponding edge onto an adjacent cell so the visible shared edge stays continuous.
+- The default grid lines remain visible when a border is set to none; border color only affects an explicitly thin/medium side.
+- Acceptance: per-side style/color round trips through .xlsx; explicit none overrides a sheet default and resets to inheritance; render test covers weight and color; presets apply as one undoable request and include adjacent perimeter edges; API style patches preserve border and number-format fields.
+- Deferred: formatting-operation broadcast to remote collaborators is part of phase 5b-6. Measure 100k bordered cells and confirm no regression on 10k-row open before closing the performance follow-up.
 
 ---
 

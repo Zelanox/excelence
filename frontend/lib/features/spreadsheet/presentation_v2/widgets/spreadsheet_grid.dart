@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 
 import '../../../../app/app_text.dart';
 import 'package:flutter/services.dart';
@@ -68,7 +69,11 @@ class SpreadsheetGrid extends StatefulWidget {
   State<SpreadsheetGrid> createState() => _SpreadsheetGridState();
 }
 
-class _SpreadsheetGridState extends State<SpreadsheetGrid> {
+class _SpreadsheetGridState extends State<SpreadsheetGrid>
+    with SingleTickerProviderStateMixin {
+  static const double _autoScrollEdgeSize = 56;
+  static const double _autoScrollMaxSpeed = 900;
+
   final FocusNode _gridFocusNode = FocusNode(debugLabel: 'SpreadsheetGrid');
 
   // TableView's own scroll controllers - kept here (rather than inside
@@ -106,10 +111,13 @@ class _SpreadsheetGridState extends State<SpreadsheetGrid> {
   // produces is written to viewportController as the drag happens, which
   // IS the shared state other widgets (GridCell) read from.
   bool _isDragging = false;
-  int? _touchAnchorRow;
-  double? _touchAnchorLocalY;
-  double? _touchAnchorGlobalY;
-  double? _touchAnchorScrollY;
+  int? _dragAnchorRow;
+  double? _dragAnchorLocalY;
+  double? _dragAnchorGlobalY;
+  double? _dragAnchorScrollY;
+  Offset? _dragGlobalPosition;
+  late final Ticker _dragAutoScrollTicker;
+  Duration _lastAutoScrollElapsed = Duration.zero;
 
   // True while the actively-editing cell's in-progress text is a formula
   // (starts with "="). Reported UP from the editing GridCell (which is
@@ -157,6 +165,12 @@ class _SpreadsheetGridState extends State<SpreadsheetGrid> {
   // only reacting to the flag actually changing does.
   bool? _lastKnownRtl;
 
+  @override
+  void initState() {
+    super.initState();
+    _dragAutoScrollTicker = createTicker(_autoScrollDrag);
+  }
+
   /// Snaps horizontal scroll to the edge where the sheet "starts" after a
   /// direction change (or on first build): offset 0 for LTR, and the far
   /// end (maxScrollExtent) for RTL, where the row-number column and column
@@ -190,6 +204,7 @@ class _SpreadsheetGridState extends State<SpreadsheetGrid> {
 
   @override
   void dispose() {
+    _dragAutoScrollTicker.dispose();
     _verticalController.dispose();
     _horizontalController.dispose();
     _gridFocusNode.dispose();
@@ -206,12 +221,19 @@ class _SpreadsheetGridState extends State<SpreadsheetGrid> {
     }
   }
 
-  void _handleDragStart(int row, int column) {
+  void _handleDragStart(
+    int row,
+    int column,
+    Offset localPosition,
+    Offset globalPosition,
+  ) {
     if (widget.viewportController.isEditing) {
       return;
     }
     _isDragging = true;
     widget.viewportController.startSelectionAt(row, column);
+    _setDragAnchor(row, localPosition.dy, globalPosition);
+    _handleDragUpdate(globalPosition);
     _gridFocusNode.requestFocus();
   }
 
@@ -224,43 +246,156 @@ class _SpreadsheetGridState extends State<SpreadsheetGrid> {
 
   void _handleDragEnd() {
     _isDragging = false;
+    _finishDragTracking();
   }
 
   void _handleTouchRangeDragStart(
     int row,
     int column,
-    double localY,
-    double globalY,
+    Offset localPosition,
+    Offset globalPosition,
   ) {
     if (widget.viewportController.isEditing && !_isEditingFormula) {
       return;
     }
 
     if (_isEditingFormula) {
-      _handleReferenceRangeDragStart(row, column);
+      _handleReferenceRangeDragStart(
+        row,
+        column,
+        localPosition,
+        globalPosition,
+      );
     } else {
-      _handleDragStart(row, column);
+      _handleDragStart(row, column, localPosition, globalPosition);
+    }
+  }
+
+  void _handleTouchRangeDragUpdate(Offset globalPosition) {
+    _handleDragUpdate(globalPosition);
+  }
+
+  void _handleDragUpdate(Offset globalPosition) {
+    if (!_isDragging && !_isDraggingReferenceRange) {
+      return;
     }
 
-    _touchAnchorRow = row;
-    _touchAnchorLocalY = localY;
-    _touchAnchorGlobalY = globalY;
-    _touchAnchorScrollY = _verticalController.hasClients
+    _dragGlobalPosition = globalPosition;
+    _updateSelectionAtDragPointer(globalPosition);
+    if (!_dragAutoScrollTicker.isActive) {
+      _lastAutoScrollElapsed = Duration.zero;
+      _dragAutoScrollTicker.start();
+    }
+  }
+
+  void _setDragAnchor(int row, double localY, Offset globalPosition) {
+    _dragAnchorRow = row;
+    _dragAnchorLocalY = localY;
+    _dragAnchorGlobalY = globalPosition.dy;
+    _dragAnchorScrollY = _verticalController.hasClients
         ? _verticalController.offset
         : 0;
   }
 
-  void _handleTouchRangeDragUpdate(Offset globalPosition) {
+  void _updateSelectionAtDragPointer(Offset globalPosition) {
     final position = _cellPositionAt(globalPosition);
     if (position == null) {
       return;
     }
-
     if (_isDraggingReferenceRange) {
       _handleReferenceRangeDragEnter(position.row, position.column);
     } else {
       _handleDragEnter(position.row, position.column);
     }
+  }
+
+  void _finishDragTracking() {
+    if (_dragAutoScrollTicker.isActive) {
+      _dragAutoScrollTicker.stop();
+    }
+    _dragGlobalPosition = null;
+    _dragAnchorRow = null;
+    _dragAnchorLocalY = null;
+    _dragAnchorGlobalY = null;
+    _dragAnchorScrollY = null;
+  }
+
+  void _autoScrollDrag(Duration elapsed) {
+    if ((!_isDragging && !_isDraggingReferenceRange) ||
+        _dragGlobalPosition == null ||
+        !_verticalController.hasClients ||
+        !_horizontalController.hasClients) {
+      _dragAutoScrollTicker.stop();
+      return;
+    }
+
+    final table = _tableViewKey.currentContext?.findRenderObject();
+    if (table is! RenderBox || !table.hasSize) {
+      _dragAutoScrollTicker.stop();
+      return;
+    }
+
+    final delta = elapsed - _lastAutoScrollElapsed;
+    _lastAutoScrollElapsed = elapsed;
+    if (delta <= Duration.zero) {
+      return;
+    }
+
+    final local = table.globalToLocal(_dragGlobalPosition!);
+    final isRtl =
+        widget.spreadsheetController.spreadsheet?.activeSheet.isRtl ?? false;
+    final verticalVelocity = _edgeScrollVelocity(
+      local.dy,
+      SpreadsheetGrid.headerSize,
+      table.size.height,
+    );
+    final horizontalVelocity = _edgeScrollVelocity(
+      local.dx,
+      isRtl ? 0 : SpreadsheetGrid.headerSize,
+      table.size.width,
+    );
+    final seconds = delta.inMicroseconds / Duration.microsecondsPerSecond;
+    final oldX = _horizontalController.offset;
+    final oldY = _verticalController.offset;
+    final newX = (oldX + horizontalVelocity * seconds)
+        .clamp(0, _horizontalController.position.maxScrollExtent)
+        .toDouble();
+    final newY = (oldY + verticalVelocity * seconds)
+        .clamp(0, _verticalController.position.maxScrollExtent)
+        .toDouble();
+
+    if (newX == oldX && newY == oldY) {
+      _dragAutoScrollTicker.stop();
+      return;
+    }
+
+    if (newX != oldX) {
+      _horizontalController.jumpTo(newX);
+    }
+    if (newY != oldY) {
+      _verticalController.jumpTo(newY);
+    }
+    _updateSelectionAtDragPointer(_dragGlobalPosition!);
+  }
+
+  double _edgeScrollVelocity(double position, double start, double end) {
+    if (end <= start) {
+      return 0;
+    }
+
+    if (position < start + _autoScrollEdgeSize) {
+      final intensity = ((start + _autoScrollEdgeSize - position) /
+              _autoScrollEdgeSize)
+          .clamp(0, 1);
+      return -_autoScrollMaxSpeed * intensity.toDouble();
+    }
+    if (position > end - _autoScrollEdgeSize) {
+      final intensity = ((position - (end - _autoScrollEdgeSize)) /
+              _autoScrollEdgeSize)
+          .clamp(0, 1);
+      return _autoScrollMaxSpeed * intensity.toDouble();
+    }
+    return 0;
   }
 
   void _handleTouchRangeDragEnd() {
@@ -269,10 +404,6 @@ class _SpreadsheetGridState extends State<SpreadsheetGrid> {
     } else {
       _handleDragEnd();
     }
-    _touchAnchorRow = null;
-    _touchAnchorLocalY = null;
-    _touchAnchorGlobalY = null;
-    _touchAnchorScrollY = null;
   }
 
   CellPosition? _cellPositionAt(Offset globalPosition) {
@@ -283,17 +414,10 @@ class _SpreadsheetGridState extends State<SpreadsheetGrid> {
     }
 
     final local = renderObject.globalToLocal(globalPosition);
-    if (local.dx < 0 ||
-        local.dx >= renderObject.size.width ||
-        local.dy < SpreadsheetGrid.headerSize ||
-        local.dy >= renderObject.size.height) {
-      return null;
-    }
-
-    final anchorRow = _touchAnchorRow;
-    final anchorLocalY = _touchAnchorLocalY;
-    final anchorGlobalY = _touchAnchorGlobalY;
-    final anchorScrollY = _touchAnchorScrollY;
+    final anchorRow = _dragAnchorRow;
+    final anchorLocalY = _dragAnchorLocalY;
+    final anchorGlobalY = _dragAnchorGlobalY;
+    final anchorScrollY = _dragAnchorScrollY;
     if (anchorRow == null ||
         anchorLocalY == null ||
         anchorGlobalY == null ||
@@ -330,21 +454,30 @@ class _SpreadsheetGridState extends State<SpreadsheetGrid> {
       rowOffset -= rowHeight;
       row++;
     }
-    if (row >= sheet.rows.length) {
-      return null;
-    }
+    row = row.clamp(0, sheet.rows.length - 1).toInt();
 
-    final column = _dataColumnAt(local.dx, sheet.isRtl);
+    final column = _dataColumnAt(local.dx, sheet.isRtl, clampToData: true);
     return column == null ? null : CellPosition(row: row, column: column);
   }
 
-  int? _dataColumnAt(double localX, bool isRtl) {
+  int? _dataColumnAt(
+    double localX,
+    bool isRtl, {
+    bool clampToData = false,
+  }) {
     final horizontalOffset = _horizontalController.hasClients
         ? _horizontalController.offset
         : 0.0;
+    final dataWidth = _totalDataColumnsWidth();
+    if (dataWidth <= 0) {
+      return null;
+    }
 
     if (!isRtl) {
       var remaining = localX - SpreadsheetGrid.headerSize + horizontalOffset;
+      if (clampToData) {
+        remaining = remaining.clamp(0, dataWidth - 0.001).toDouble();
+      }
       for (var column = 0; column < _currentColumnCount(); column++) {
         final width = _columnWidth(column);
         if (remaining < width) {
@@ -356,6 +489,9 @@ class _SpreadsheetGridState extends State<SpreadsheetGrid> {
     }
 
     var remaining = localX + horizontalOffset - SpreadsheetGrid.addHandleSize;
+    if (clampToData) {
+      remaining = remaining.clamp(0, dataWidth - 0.001).toDouble();
+    }
     for (
       var tableColumn = 1;
       tableColumn <= _currentColumnCount();
@@ -395,10 +531,17 @@ class _SpreadsheetGridState extends State<SpreadsheetGrid> {
     return '$startRef:$endRef';
   }
 
-  void _handleReferenceRangeDragStart(int row, int column) {
+  void _handleReferenceRangeDragStart(
+    int row,
+    int column,
+    Offset localPosition,
+    Offset globalPosition,
+  ) {
     _isDraggingReferenceRange = true;
     final position = CellPosition(row: row, column: column);
     _referenceRangeDrag.value = (start: position, end: position);
+    _setDragAnchor(row, localPosition.dy, globalPosition);
+    _handleDragUpdate(globalPosition);
   }
 
   void _handleReferenceRangeDragEnter(int row, int column) {
@@ -420,6 +563,7 @@ class _SpreadsheetGridState extends State<SpreadsheetGrid> {
       return;
     }
     _isDraggingReferenceRange = false;
+    _finishDragTracking();
 
     final start = _referenceRangeDrag.value.start;
     final end = _referenceRangeDrag.value.end;
@@ -1301,6 +1445,7 @@ class _SpreadsheetGridState extends State<SpreadsheetGrid> {
                                         widget.viewportController,
                                     gridFocusNode: _gridFocusNode,
                                     onDragStart: _handleDragStart,
+                                    onDragUpdate: _handleDragUpdate,
                                     onDragEnter: _handleDragEnter,
                                     onDragEnd: _handleDragEnd,
                                     enableTouchRangeSelection:

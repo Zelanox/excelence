@@ -20,6 +20,8 @@ from backend.commands.spreadsheet.redo import RedoCommand
 from backend.commands.spreadsheet.set_text_defaults import SetTextDefaultsCommand
 from backend.commands.spreadsheet.set_appearance import SetAppearanceCommand
 from backend.commands.spreadsheet.set_cell_style_ranges import SetCellStyleRangesCommand
+from backend.models.cell_style import CellStylePatch
+from backend.commands.spreadsheet.set_cell_style_patches import SetCellStylePatchesCommand
 from backend.commands.spreadsheet.search import SearchCommand
 from backend.commands.spreadsheet.clear_search import ClearSearchCommand
 from backend.commands.spreadsheet.sort import SortCommand
@@ -159,6 +161,11 @@ class SpreadsheetService:
         reset: list[str] | None,
     ) -> bool:
         return self._execute(SetCellStyleRangesCommand(self.document, ranges, values, reset))
+
+    def set_cell_style_patches(self, patches: list[CellStylePatch]) -> bool:
+        return self._execute(
+            SetCellStylePatchesCommand(self.document, patches)
+        )
 
     def set_appearance(
         self,

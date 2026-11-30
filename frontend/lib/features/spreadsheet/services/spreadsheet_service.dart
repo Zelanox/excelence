@@ -162,18 +162,30 @@ class OpsResult {
 /// always needs a separate loadData() call to fetch the newly-active
 /// sheet's actual content.
 class SheetsData {
-  SheetsData({required this.sheetNames, required this.currentSheet});
+  SheetsData({
+    required this.sheetNames,
+    required this.currentSheet,
+    this.sheetIds = const [],
+  });
 
   final List<String> sheetNames;
+  final List<String> sheetIds;
   final String currentSheet;
 
   factory SheetsData.fromJson(Map<String, dynamic> json) {
     final rawSheets = json['sheets'] as List<dynamic>? ?? [];
+    final rawSheetIds = json['sheet_ids'] as List<dynamic>? ?? [];
 
     return SheetsData(
       sheetNames: rawSheets.map((name) => name.toString()).toList(),
+      sheetIds: rawSheetIds.map((id) => id.toString()).toList(),
       currentSheet: json['current_sheet']?.toString() ?? '',
     );
+  }
+
+  String? idForName(String name) {
+    final index = sheetNames.indexOf(name);
+    return index >= 0 && index < sheetIds.length ? sheetIds[index] : null;
   }
 }
 
@@ -889,6 +901,38 @@ class SpreadsheetService {
         ],
         'style': style,
         'reset': reset,
+      },
+      failureMessage: 'Failed to update cell formatting',
+    );
+  }
+
+  Future<SpreadsheetData> setCellStylePatches({
+    required List<
+      ({
+        int startRow,
+        int startColumn,
+        int endRow,
+        int endColumn,
+        Map<String, dynamic> style,
+        List<String> reset,
+      })
+    >
+    patches,
+  }) {
+    return _postEdit(
+      '/spreadsheet/cells/style-patches',
+      body: {
+        'patches': [
+          for (final patch in patches)
+            {
+              'start_row': patch.startRow,
+              'start_column': patch.startColumn,
+              'end_row': patch.endRow,
+              'end_column': patch.endColumn,
+              'style': patch.style,
+              'reset': patch.reset,
+            },
+        ],
       },
       failureMessage: 'Failed to update cell formatting',
     );

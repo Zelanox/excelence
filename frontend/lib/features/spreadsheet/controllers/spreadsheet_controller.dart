@@ -599,6 +599,46 @@ class SpreadsheetController extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<OpsResult> _submitStructuralOps({
+    required List<Map<String, dynamic>> ops,
+    String? sheetId,
+    bool resyncOnDrop = true,
+  }) async {
+    final batch = buildOpsBatch(
+      ops: ops,
+      clientBatchId: _batchIds.next(),
+      baseRevision: _live?.knownRevision ?? 0,
+      sheetId: sheetId,
+    );
+    if (batch == null) {
+      throw StateError('The structural change could not be batched.');
+    }
+
+    final result = await _service.submitOps(batch);
+    if (!result.accepted) {
+      throw Exception('${result.code}: ${result.message}');
+    }
+    if (result.dropped.isNotEmpty) {
+      if (resyncOnDrop) {
+        await _reloadFromLive();
+      }
+      throw StateError(
+        'The structural change was not applied because its target changed '
+        'in another session.',
+      );
+    }
+
+    return result;
+  }
+
+  Future<SpreadsheetData> _applySheetStructuralOp(
+    SheetModel sheet,
+    Map<String, dynamic> op,
+  ) async {
+    await _submitStructuralOps(ops: [op], sheetId: sheet.sheetId);
+    return _service.loadData();
+  }
+
   // ============================================================
   // Backend data
   // ============================================================
@@ -1181,7 +1221,12 @@ class SpreadsheetController extends ChangeNotifier {
   Future<void> addSheet(String name) async {
     try {
       await _flushPendingSaves();
-      final sheetsData = await _service.addSheet(name);
+      await _submitStructuralOps(
+        ops: [
+          {'op': 'add_sheet', 'name': name},
+        ],
+      );
+      final sheetsData = await _service.sheets();
       _markDirty();
       final data = await _service.loadData();
 
@@ -1214,7 +1259,18 @@ class SpreadsheetController extends ChangeNotifier {
   Future<void> deleteSheet(String name) async {
     try {
       await _flushPendingSaves();
-      final sheetsData = await _service.deleteSheet(name);
+      final currentSheets = await _service.sheets();
+      final sheetId = currentSheets.idForName(name);
+      if (sheetId == null) {
+        await _service.deleteSheet(name);
+      } else {
+        await _submitStructuralOps(
+          ops: [
+            {'op': 'delete_sheet', 'sheet': sheetId},
+          ],
+        );
+      }
+      final sheetsData = await _service.sheets();
       _markDirty();
       final data = await _service.loadData();
 
@@ -1244,26 +1300,39 @@ class SpreadsheetController extends ChangeNotifier {
     required String oldName,
     required String newName,
   }) async {
-    final currentSpreadsheet = _spreadsheet;
-    if (currentSpreadsheet == null) {
+    if (_spreadsheet == null) {
       return;
     }
 
     try {
-      final sheetsData = await _service.renameSheet(
-        oldName: oldName,
-        newName: newName,
-      );
+      await _flushPendingSaves();
+      final currentSheets = await _service.sheets();
+      final sheetId = currentSheets.idForName(oldName);
+      if (sheetId == null) {
+        await _service.renameSheet(oldName: oldName, newName: newName);
+      } else {
+        await _submitStructuralOps(
+          ops: [
+            {'op': 'rename_sheet', 'sheet': sheetId, 'name': newName},
+          ],
+        );
+      }
+      final sheetsData = await _service.sheets();
       _markDirty();
 
-      final activeSheetIndex = currentSpreadsheet.activeSheetIndex;
-      final activeSheet = currentSpreadsheet.sheets[activeSheetIndex];
+      final latestSpreadsheet = _spreadsheet;
+      if (latestSpreadsheet == null) {
+        return;
+      }
+
+      final activeSheetIndex = latestSpreadsheet.activeSheetIndex;
+      final activeSheet = latestSpreadsheet.sheets[activeSheetIndex];
 
       final renamedActiveSheet = activeSheet.name == oldName
           ? activeSheet.copyWith(name: sheetsData.currentSheet)
           : activeSheet;
 
-      final updatedSheets = List<SheetModel>.of(currentSpreadsheet.sheets);
+      final updatedSheets = List<SheetModel>.of(latestSpreadsheet.sheets);
       updatedSheets[activeSheetIndex] = renamedActiveSheet;
 
       _spreadsheet = SpreadsheetModel(
@@ -1308,7 +1377,17 @@ class SpreadsheetController extends ChangeNotifier {
 
     try {
       await _flushPendingSaves();
-      final data = await _service.insertRow(index: canonicalIndex);
+      final data =
+          sheet.hasIds &&
+              canonicalIndex >= 0 &&
+              canonicalIndex <= sheet.rowIds.length
+          ? await _applySheetStructuralOp(sheet, {
+              'op': 'insert_row',
+              'before': canonicalIndex == sheet.rowIds.length
+                  ? null
+                  : sheet.rowIds[canonicalIndex],
+            })
+          : await _service.insertRow(index: canonicalIndex);
       _markDirty();
       _replaceActiveSheet(data);
       notifyListeners();
@@ -1375,7 +1454,15 @@ class SpreadsheetController extends ChangeNotifier {
 
     try {
       await _flushPendingSaves();
-      final data = await _service.deleteRow(index: canonicalIndex);
+      final data =
+          sheet.hasIds &&
+              canonicalIndex >= 0 &&
+              canonicalIndex < sheet.rowIds.length
+          ? await _applySheetStructuralOp(sheet, {
+              'op': 'delete_row',
+              'row': sheet.rowIds[canonicalIndex],
+            })
+          : await _service.deleteRow(index: canonicalIndex);
       _markDirty();
       _replaceActiveSheet(data);
       notifyListeners();
@@ -1400,7 +1487,16 @@ class SpreadsheetController extends ChangeNotifier {
 
     try {
       await _flushPendingSaves();
-      final data = await _service.insertColumn(name: name, index: index);
+      final sheet = currentSpreadsheet.activeSheet;
+      final data = sheet.hasIds && index >= 0 && index <= sheet.columnIds.length
+          ? await _applySheetStructuralOp(sheet, {
+              'op': 'insert_column',
+              'name': name,
+              'before': index == sheet.columnIds.length
+                  ? null
+                  : sheet.columnIds[index],
+            })
+          : await _service.insertColumn(name: name, index: index);
       _markDirty();
       _replaceActiveSheet(data);
       notifyListeners();
@@ -1428,7 +1524,14 @@ class SpreadsheetController extends ChangeNotifier {
 
     try {
       await _flushPendingSaves();
-      final data = await _service.deleteColumn(name: name);
+      final sheet = currentSpreadsheet.activeSheet;
+      final columnIndex = sheet.headers.indexOf(name);
+      final data = sheet.hasIds && columnIndex >= 0
+          ? await _applySheetStructuralOp(sheet, {
+              'op': 'delete_column',
+              'column': sheet.columnIds[columnIndex],
+            })
+          : await _service.deleteColumn(name: name);
       _markDirty();
       _replaceActiveSheet(data);
       notifyListeners();
@@ -1458,10 +1561,15 @@ class SpreadsheetController extends ChangeNotifier {
 
     try {
       await _flushPendingSaves();
-      final data = await _service.renameColumn(
-        oldName: oldName,
-        newName: newName,
-      );
+      final sheet = currentSpreadsheet.activeSheet;
+      final columnIndex = sheet.headers.indexOf(oldName);
+      final data = sheet.hasIds && columnIndex >= 0
+          ? await _applySheetStructuralOp(sheet, {
+              'op': 'rename_column',
+              'column': sheet.columnIds[columnIndex],
+              'name': newName,
+            })
+          : await _service.renameColumn(oldName: oldName, newName: newName);
       _markDirty();
       _replaceActiveSheet(data);
       notifyListeners();
@@ -1539,11 +1647,25 @@ class SpreadsheetController extends ChangeNotifier {
       return;
     }
 
+    final activeSheet = currentSpreadsheet.activeSheet;
+    final columnIndex = activeSheet.headers.indexOf(name);
     setColumnWidthLocal(name: name, width: width);
 
     late final Future<void> save;
-    save = _service
-        .setColumnWidth(name: name, width: width)
+    final persistWidth = activeSheet.hasIds && columnIndex >= 0
+        ? _submitStructuralOps(
+            sheetId: activeSheet.sheetId,
+            resyncOnDrop: false,
+            ops: [
+              {
+                'op': 'set_column_width',
+                'column': activeSheet.columnIds[columnIndex],
+                'width': width,
+              },
+            ],
+          )
+        : _service.setColumnWidth(name: name, width: width);
+    save = persistWidth
         .then(
           (_) {},
           onError: (Object error) {
@@ -1797,6 +1919,131 @@ class SpreadsheetController extends ChangeNotifier {
           style: set.toJson(),
           reset: reset.toList(),
         );
+      },
+    );
+  }
+
+  /// Applies multiple different styles to visible ranges as one local undo
+  /// point and one backend edit. Used for border presets with different
+  /// edge styles on the perimeter and its neighboring cells.
+  void applyTextStylePatches({
+    required List<
+      ({
+        int startRow,
+        int startColumn,
+        int endRow,
+        int endColumn,
+        TextStyleSpec set,
+        Set<String> reset,
+      })
+    >
+    patches,
+  }) {
+    final currentSpreadsheet = _spreadsheet;
+
+    if (currentSpreadsheet == null || patches.isEmpty) {
+      return;
+    }
+
+    final sheet = currentSpreadsheet.activeSheet;
+
+    if (sheet.rows.isEmpty || sheet.headers.isEmpty) {
+      return;
+    }
+
+    final replacements = <int, RowModel>{};
+    final canonicalPatches =
+        <
+          ({
+            int startRow,
+            int startColumn,
+            int endRow,
+            int endColumn,
+            Map<String, dynamic> style,
+            List<String> reset,
+          })
+        >[];
+
+    for (final patch in patches) {
+      if (patch.set.isEmpty && patch.reset.isEmpty) {
+        continue;
+      }
+
+      final firstRow =
+          (patch.startRow < patch.endRow ? patch.startRow : patch.endRow).clamp(
+            0,
+            sheet.rows.length - 1,
+          );
+      final lastRow =
+          (patch.startRow > patch.endRow ? patch.startRow : patch.endRow).clamp(
+            0,
+            sheet.rows.length - 1,
+          );
+      final firstColumn =
+          (patch.startColumn < patch.endColumn
+                  ? patch.startColumn
+                  : patch.endColumn)
+              .clamp(0, sheet.headers.length - 1);
+      final lastColumn =
+          (patch.startColumn > patch.endColumn
+                  ? patch.startColumn
+                  : patch.endColumn)
+              .clamp(0, sheet.headers.length - 1);
+      final sourceRows = <int>[
+        for (int row = firstRow; row <= lastRow; row++) sheet.sourceRowOf(row),
+      ];
+
+      for (final sourceRow in sourceRows) {
+        final current = replacements[sourceRow] ?? sheet.allRows[sourceRow];
+        final cells = List<CellModel>.from(current.cells);
+
+        for (
+          int column = firstColumn;
+          column <= lastColumn && column < cells.length;
+          column++
+        ) {
+          final cell = cells[column];
+          cells[column] = cell.copyWith(
+            style: cell.style.applied(patch.set, reset: patch.reset),
+          );
+        }
+
+        replacements[sourceRow] = RowModel(index: current.index, cells: cells);
+      }
+
+      for (final (first, last) in _contiguousRuns(sourceRows)) {
+        canonicalPatches.add((
+          startRow: first,
+          startColumn: firstColumn,
+          endRow: last,
+          endColumn: lastColumn,
+          style: patch.set.toJson(),
+          reset: patch.reset.toList(),
+        ));
+      }
+    }
+
+    if (canonicalPatches.isEmpty) {
+      return;
+    }
+
+    _recordHistoryPoint();
+
+    final updatedSheets = List<SheetModel>.from(currentSpreadsheet.sheets);
+    updatedSheets[currentSpreadsheet.activeSheetIndex] = sheet.withSourceRows(
+      replacements,
+    );
+    _spreadsheet = SpreadsheetModel(
+      activeSheetIndex: currentSpreadsheet.activeSheetIndex,
+      sheets: updatedSheets,
+      availableSheetNames: currentSpreadsheet.availableSheetNames,
+    );
+    notifyListeners();
+
+    _enqueueBackendWrite(
+      errorPrefix: 'Failed to save formatting',
+      job: () async {
+        await _service.setCellStylePatches(patches: canonicalPatches);
       },
     );
   }

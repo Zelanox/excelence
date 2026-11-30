@@ -14,9 +14,7 @@ SheetModel sheetWithIds() {
       for (var r = 0; r < 2; r++)
         RowModel(
           index: r,
-          cells: [
-            for (var c = 0; c < 2; c++) CellModel(row: r, column: c),
-          ],
+          cells: [for (var c = 0; c < 2; c++) CellModel(row: r, column: c)],
         ),
     ],
     sheetId: 's1',
@@ -52,6 +50,17 @@ void main() {
     expect(data.columnIds, isEmpty);
   });
 
+  test('sheet lists retain stable IDs alongside names', () {
+    final sheets = SheetsData.fromJson({
+      'sheets': ['Sheet1', 'Archive'],
+      'sheet_ids': ['s1', 's2'],
+      'current_sheet': 'Archive',
+    });
+
+    expect(sheets.idForName('Archive'), 's2');
+    expect(sheets.idForName('Missing'), isNull);
+  });
+
   test('a sheet knows whether its IDs describe it completely', () {
     expect(sheetWithIds().hasIds, isTrue);
 
@@ -72,10 +81,13 @@ void main() {
 
     final viewed = sheet.withView(SheetView.none);
     final edited = sheet.withSourceRows({
-      0: RowModel(index: 0, cells: [
-        const CellModel(row: 0, column: 0, value: 'x'),
-        const CellModel(row: 0, column: 1),
-      ]),
+      0: RowModel(
+        index: 0,
+        cells: [
+          const CellModel(row: 0, column: 0, value: 'x'),
+          const CellModel(row: 0, column: 1),
+        ],
+      ),
     });
     final renamed = sheet.copyWith(name: 'Other');
 
@@ -87,11 +99,14 @@ void main() {
     }
   });
 
-  test('a changed header list that no longer matches the columns turns the IDs off', () {
-    final grown = sheetWithIds().copyWith(headers: const ['A', 'B', 'C']);
+  test(
+    'a changed header list that no longer matches the columns turns the IDs off',
+    () {
+      final grown = sheetWithIds().copyWith(headers: const ['A', 'B', 'C']);
 
-    expect(grown.hasIds, isFalse);
-  });
+      expect(grown.hasIds, isFalse);
+    },
+  );
 
   test('reads the server answer to a batch', () {
     final accepted = OpsResult.fromJson({

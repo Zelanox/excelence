@@ -15647,3 +15647,62 @@ RuntimeError: boom
 2026-11-23 11:18:42,931 - INFO - sessions - Released session 936a70a2efd3440f (نسخ احتياطي للفهرس - Copy.xlsx)
 2026-11-23 11:18:43,679 - INFO - document - Opened document نسخ احتياطي للفهرس - Copy.xlsx
 2026-11-23 11:18:43,691 - INFO - sessions - Opened session 936a70a2efd3440f for نسخ احتياطي للفهرس - Copy.xlsx
+2026-11-30 11:20:41,897 - INFO - config - Using config file E:\Projects\excelence\backend\utils\config.json
+2026-11-30 11:20:47,211 - INFO - discovery - Answering discovery questions on UDP port 8765
+2026-11-30 11:28:10,505 - INFO - document - Opened document نسخ احتياطي للفهرس - Copy.xlsx
+2026-11-30 11:28:10,530 - INFO - sessions - Opened session 936a70a2efd3440f for نسخ احتياطي للفهرس - Copy.xlsx
+2026-11-30 11:28:43,338 - INFO - document - Saved document نسخ احتياطي للفهرس - Copy.xlsx
+2026-11-30 11:28:49,393 - INFO - document - Saved document نسخ احتياطي للفهرس - Copy.xlsx
+2026-11-30 11:29:41,072 - INFO - document - Saved document نسخ احتياطي للفهرس - Copy.xlsx
+2026-11-30 11:29:50,701 - INFO - document - Saved document نسخ احتياطي للفهرس - Copy.xlsx
+2026-11-30 11:29:56,988 - INFO - document - Saved document نسخ احتياطي للفهرس - Copy.xlsx
+2026-11-30 11:30:05,306 - INFO - document - Saved document نسخ احتياطي للفهرس - Copy.xlsx
+2026-11-30 11:30:15,786 - INFO - document - Saved document نسخ احتياطي للفهرس - Copy.xlsx
+2026-11-30 11:30:29,252 - INFO - document - Saved document نسخ احتياطي للفهرس - Copy.xlsx
+2026-11-30 11:30:33,427 - INFO - document - Saved document نسخ احتياطي للفهرس - Copy.xlsx
+2026-11-30 11:30:37,783 - INFO - document - Saved document نسخ احتياطي للفهرس - Copy.xlsx
+2026-11-30 11:30:42,249 - INFO - document - Saved document نسخ احتياطي للفهرس - Copy.xlsx
+2026-11-30 11:30:45,592 - INFO - document - Saved document نسخ احتياطي للفهرس - Copy.xlsx
+2026-11-30 11:30:54,053 - INFO - document - Saved document نسخ احتياطي للفهرس - Copy.xlsx
+2026-11-30 11:30:58,732 - INFO - document - Saved document نسخ احتياطي للفهرس - Copy.xlsx
+2026-11-30 11:31:09,105 - INFO - document - Saved document نسخ احتياطي للفهرس - Copy.xlsx
+2026-11-30 12:46:57,956 - INFO - config - Using config file E:\Projects\excelence\backend\utils\config.json
+2026-11-30 12:46:58,550 - INFO - document - Opened document t.xlsx
+2026-11-30 12:46:58,756 - INFO - document - Opened document t.xlsx
+2026-11-30 12:46:59,090 - INFO - document - Opened document t.xlsx
+2026-11-30 12:46:59,347 - INFO - document - Opened document t.xlsx
+2026-11-30 12:46:59,476 - INFO - document - Opened document t.xlsx
+2026-11-30 12:46:59,590 - INFO - document - Opened document t.xlsx
+2026-11-30 12:46:59,986 - INFO - document - Opened document t.xlsx
+2026-11-30 12:47:00,227 - INFO - document - Opened document t.xlsx
+2026-11-30 12:47:00,650 - INFO - document - Opened document t.xlsx
+2026-11-30 12:47:00,938 - INFO - document - Opened document t.xlsx
+2026-11-30 12:47:01,217 - INFO - document - Opened document t.xlsx
+2026-11-30 12:47:01,462 - INFO - document - Opened document t.xlsx
+2026-11-30 12:47:01,622 - INFO - document - Opened document t.xlsx
+2026-11-30 12:47:01,735 - INFO - document - Opened document t.xlsx
+2026-11-30 12:47:01,900 - INFO - document - Opened document t.xlsx
+2026-11-30 12:47:02,121 - INFO - document - Opened document t.xlsx
+2026-11-30 12:47:02,595 - INFO - document - Opened document t.xlsx
+2026-11-30 12:47:02,737 - INFO - document - Opened document t.xlsx
+2026-11-30 12:47:02,851 - INFO - document - Opened document t.xlsx
+2026-11-30 12:47:02,956 - INFO - document - Opened document t.xlsx
+2026-11-30 12:47:03,202 - INFO - document - Opened document t.xlsx
+2026-11-30 12:47:03,316 - INFO - document - Opened document t.xlsx
+2026-11-30 12:47:03,448 - INFO - document - Opened document t.xlsx
+2026-11-30 12:47:03,582 - INFO - document - Opened document t.xlsx
+2026-11-30 12:47:03,890 - INFO - document - Opened document t.xlsx
+2026-11-30 12:47:04,228 - INFO - document - Opened document t.xlsx
+2026-11-30 12:47:04,472 - INFO - document - Opened document t.xlsx
+2026-11-30 12:47:04,593 - INFO - document - Opened document t.xlsx
+2026-11-30 12:47:04,730 - INFO - document - Opened document t.xlsx
+2026-11-30 12:47:04,863 - INFO - document - Opened document t.xlsx
+2026-11-30 12:47:04,954 - INFO - document - Opened document t.xlsx
+2026-11-30 12:47:05,102 - INFO - document - Opened document t.xlsx
+2026-11-30 12:47:05,223 - INFO - document - Opened document t.xlsx
+2026-11-30 12:47:05,306 - INFO - document - Opened document t.xlsx
+2026-11-30 12:47:05,402 - INFO - document - Opened document t.xlsx
+2026-11-30 12:47:05,514 - INFO - document - Opened document t.xlsx
+2026-11-30 12:47:05,603 - INFO - document - Opened document t.xlsx
+2026-11-30 12:47:05,688 - INFO - document - Opened document t.xlsx
+2026-11-30 12:47:05,956 - INFO - document - Opened document t.xlsx

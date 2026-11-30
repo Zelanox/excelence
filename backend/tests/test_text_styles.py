@@ -110,6 +110,9 @@ def test_cell_style_rejects_invalid_values():
         {"vertical_alignment": "left"},
         {"number_format": "custom"},
         {"number_format": []},
+        {"border_top_style": "double"},
+        {"border_right_color": "red"},
+        {"border_bottom_color": "#12345"},
         {"nope": True},
     ):
         assert empty.apply_patch(bad) is None, bad
@@ -248,6 +251,88 @@ def test_number_formats_roundtrip_as_excel_codes():
         assert [fresh.cell_value(0, column) for column in range(4)] == ["12.5"] * 4
         assert float(fresh.cell_value(0, 4)) == 0
         assert fresh.cell_value(0, 5) == "12.5"
+
+
+def test_cell_borders_roundtrip_and_override_sheet_default():
+    with tempfile.TemporaryDirectory() as folder:
+        c = make_controller(folder)
+        assert c.set_text_defaults({
+            "border_top_style": "medium",
+            "border_top_color": "112233",
+        }) is True
+        assert c.set_cell_style(0, 0, 0, 0, {
+            "border_top_style": "none",
+            "border_right_style": "medium",
+            "border_right_color": "#FF0000",
+            "border_bottom_style": "thin",
+            "border_bottom_color": "00AAFF",
+            "border_left_style": "thin",
+        }) is True
+
+        assert c.save_document() is True
+        worksheet = load_workbook(os.path.join(folder, "t.xlsx"))["Sheet1"]
+        styled = worksheet["A2"].border
+        assert styled.top.style is None
+        assert styled.right.style == "medium"
+        assert styled.right.color.rgb[-6:] == "FF0000"
+        assert styled.bottom.style == "thin"
+        assert styled.bottom.color.rgb[-6:] == "00AAFF"
+        assert styled.left.style == "thin"
+
+        fresh = reopen(c, folder)
+        assert fresh.text_defaults() == {
+            "border_top_style": "medium",
+            "border_top_color": "112233",
+        }
+        assert styles(fresh) == {
+            (0, 0): {
+                "border_top_style": "none",
+                "border_right_style": "medium",
+                "border_right_color": "FF0000",
+                "border_bottom_style": "thin",
+                "border_bottom_color": "00AAFF",
+                "border_left_style": "thin",
+            }
+        }
+
+
+def test_border_color_without_style_survives_roundtrip():
+    with tempfile.TemporaryDirectory() as folder:
+        c = make_controller(folder)
+        assert c.set_cell_style(0, 0, 0, 0, {"border_top_color": "FF0000"}) is True
+        fresh = reopen(c, folder)
+        assert styles(fresh) == {(0, 0): {"border_top_color": "FF0000"}}
+
+        assert fresh.set_cell_style(0, 0, 0, 0, {"border_top_style": "thin"}) is True
+        assert fresh.save_document() is True
+        top = load_workbook(os.path.join(folder, "t.xlsx"))["Sheet1"]["A2"].border.top
+        assert top.style == "thin"
+        assert top.color.rgb[-6:] == "FF0000"
+
+
+def test_different_style_ranges_apply_atomically_as_one_undo_step():
+    with tempfile.TemporaryDirectory() as folder:
+        c = make_controller(folder)
+        patches = [
+            ((0, 0, 0, 0), {"border_top_style": "thin"}, []),
+            ((1, 0, 1, 0), {"border_bottom_style": "medium"}, []),
+        ]
+        assert c.set_cell_style_patches(patches) is True
+        assert styles(c) == {
+            (0, 0): {"border_top_style": "thin"},
+            (1, 0): {"border_bottom_style": "medium"},
+        }
+        assert len(c.document.undo_stack) == 1
+
+        assert c.set_cell_style_patches([
+            ((0, 0, 0, 0), {"border_top_style": "medium"}, []),
+            ((99, 0, 99, 0), {"border_top_style": "thin"}, []),
+        ]) is False
+        assert styles(c) == {
+            (0, 0): {"border_top_style": "thin"},
+            (1, 0): {"border_bottom_style": "medium"},
+        }
+        assert len(c.document.undo_stack) == 1
 
 
 def test_removed_override_leaves_no_stale_font_in_file():

@@ -1,5 +1,6 @@
 from dataclasses import dataclass, field
 
+from backend.models.cell_style import CellStylePatch
 from backend.models.sheet import Sheet
 from backend.models.spreadsheet_status import SpreadsheetData
 
@@ -319,6 +320,14 @@ class Spreadsheet:
             return False
 
         return sheet.set_cell_style_ranges(ranges, values, reset)
+
+    def set_cell_style_patches(self, patches: list[CellStylePatch]) -> bool:
+        sheet = self.current_sheet()
+
+        if sheet is None:
+            return False
+
+        return sheet.set_cell_style_patches(patches)
 
     def set_appearance(
         self,

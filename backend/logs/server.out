@@ -186,3 +186,85 @@ INFO:     192.168.10.53:61747 - "GET /app-state HTTP/1.1" 401 Unauthorized
 INFO:     192.168.10.53:61749 - "POST /documents/open HTTP/1.1" 401 Unauthorized
 INFO:     192.168.10.53:61748 - "POST /app-state/preferences HTTP/1.1" 401 Unauthorized
 INFO:     192.168.10.53:61750 - "POST /documents/open HTTP/1.1" 401 Unauthorized
+2026-11-30 11:20:41,897 - INFO - config - Using config file E:\Projects\excelence\backend\utils\config.json
+2026-11-30 11:20:47,211 - INFO - discovery - Answering discovery questions on UDP port 8765
+INFO:     Started server process [8004]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://0.0.0.0:8000 (Press CTRL+C to quit)
+INFO:     127.0.0.1:61503 - "GET / HTTP/1.1" 401 Unauthorized
+INFO:     192.168.10.56:61922 - "OPTIONS / HTTP/1.1" 200 OK
+INFO:     192.168.10.56:61922 - "GET / HTTP/1.1" 200 OK
+INFO:     192.168.10.56:61922 - "GET / HTTP/1.1" 200 OK
+INFO:     192.168.10.56:61922 - "OPTIONS /app-state HTTP/1.1" 200 OK
+INFO:     192.168.10.56:61930 - "OPTIONS /app-state HTTP/1.1" 200 OK
+INFO:     192.168.10.56:61922 - "GET /app-state HTTP/1.1" 200 OK
+INFO:     192.168.10.56:61922 - "GET /app-state HTTP/1.1" 200 OK
+INFO:     192.168.10.56:61922 - "GET /app-state HTTP/1.1" 200 OK
+INFO:     192.168.10.56:61922 - "OPTIONS /app-state/preferences HTTP/1.1" 200 OK
+INFO:     192.168.10.56:61922 - "OPTIONS /documents/open HTTP/1.1" 200 OK
+INFO:     192.168.10.56:61930 - "POST /app-state/preferences HTTP/1.1" 200 OK
+2026-11-30 11:28:10,505 - INFO - document - Opened document \u0646\u0633\u062e \u0627\u062d\u062a\u064a\u0627\u0637\u064a \u0644\u0644\u0641\u0647\u0631\u0633 - Copy.xlsx
+2026-11-30 11:28:10,530 - INFO - sessions - Opened session 936a70a2efd3440f for \u0646\u0633\u062e \u0627\u062d\u062a\u064a\u0627\u0637\u064a \u0644\u0644\u0641\u0647\u0631\u0633 - Copy.xlsx
+INFO:     192.168.10.56:61922 - "POST /documents/open HTTP/1.1" 200 OK
+INFO:     192.168.10.56:61922 - "OPTIONS /spreadsheet/sheets HTTP/1.1" 200 OK
+INFO:     192.168.10.56:61922 - "GET /spreadsheet/sheets HTTP/1.1" 200 OK
+INFO:     192.168.10.56:61922 - "OPTIONS /spreadsheet/data HTTP/1.1" 200 OK
+INFO:     192.168.10.56:61922 - "GET /spreadsheet/data HTTP/1.1" 200 OK
+INFO:     192.168.10.56:61938 - "WebSocket /spreadsheet/live?document=936a70a2efd3440f&client=85d7dc895af674dcab50afed&since=0&token=P3yZ4ARtm-JBDH4y" [accepted]
+INFO:     connection open
+INFO:     192.168.10.56:61931 - "OPTIONS /spreadsheet/cells/styles HTTP/1.1" 200 OK
+INFO:     192.168.10.56:61931 - "POST /spreadsheet/cells/styles HTTP/1.1" 200 OK
+INFO:     192.168.10.56:61931 - "OPTIONS /documents/save?auto=true HTTP/1.1" 200 OK
+INFO:     192.168.10.56:61957 - "POST /documents/save?auto=true HTTP/1.1" 200 OK
+INFO:     192.168.10.56:61957 - "POST /spreadsheet/cells/styles HTTP/1.1" 200 OK
+INFO:     192.168.10.56:61957 - "POST /documents/save?auto=true HTTP/1.1" 200 OK
+2026-11-30 11:28:43,338 - INFO - document - Saved document \u0646\u0633\u062e \u0627\u062d\u062a\u064a\u0627\u0637\u064a \u0644\u0644\u0641\u0647\u0631\u0633 - Copy.xlsx
+INFO:     192.168.10.56:61957 - "POST /spreadsheet/cells/styles HTTP/1.1" 200 OK
+INFO:     192.168.10.56:61957 - "POST /documents/save?auto=true HTTP/1.1" 200 OK
+INFO:     192.168.10.56:61976 - "OPTIONS /app-state HTTP/1.1" 200 OK
+INFO:     192.168.10.56:61976 - "GET /app-state HTTP/1.1" 200 OK
+2026-11-30 11:28:49,393 - INFO - document - Saved document \u0646\u0633\u062e \u0627\u062d\u062a\u064a\u0627\u0637\u064a \u0644\u0644\u0641\u0647\u0631\u0633 - Copy.xlsx
+INFO:     192.168.10.56:62013 - "OPTIONS /spreadsheet/ops HTTP/1.1" 200 OK
+INFO:     192.168.10.56:62013 - "POST /spreadsheet/ops HTTP/1.1" 200 OK
+INFO:     192.168.10.56:62013 - "GET /app-state HTTP/1.1" 200 OK
+INFO:     192.168.10.56:62013 - "POST /documents/save?auto=true HTTP/1.1" 200 OK
+2026-11-30 11:29:41,072 - INFO - document - Saved document \u0646\u0633\u062e \u0627\u062d\u062a\u064a\u0627\u0637\u064a \u0644\u0644\u0641\u0647\u0631\u0633 - Copy.xlsx
+INFO:     192.168.10.56:62014 - "OPTIONS /spreadsheet/appearance HTTP/1.1" 200 OK
+INFO:     192.168.10.56:62014 - "POST /spreadsheet/appearance HTTP/1.1" 200 OK
+INFO:     192.168.10.56:62014 - "POST /documents/save?auto=true HTTP/1.1" 200 OK
+2026-11-30 11:29:50,701 - INFO - document - Saved document \u0646\u0633\u062e \u0627\u062d\u062a\u064a\u0627\u0637\u064a \u0644\u0644\u0641\u0647\u0631\u0633 - Copy.xlsx
+INFO:     192.168.10.56:62022 - "POST /spreadsheet/appearance HTTP/1.1" 200 OK
+INFO:     192.168.10.56:62022 - "POST /documents/save?auto=true HTTP/1.1" 200 OK
+2026-11-30 11:29:56,988 - INFO - document - Saved document \u0646\u0633\u062e \u0627\u062d\u062a\u064a\u0627\u0637\u064a \u0644\u0644\u0641\u0647\u0631\u0633 - Copy.xlsx
+INFO:     192.168.10.56:62035 - "OPTIONS /spreadsheet/cells/style-patches HTTP/1.1" 200 OK
+INFO:     192.168.10.56:62035 - "POST /spreadsheet/cells/style-patches HTTP/1.1" 200 OK
+INFO:     192.168.10.56:62035 - "POST /documents/save?auto=true HTTP/1.1" 200 OK
+2026-11-30 11:30:05,306 - INFO - document - Saved document \u0646\u0633\u062e \u0627\u062d\u062a\u064a\u0627\u0637\u064a \u0644\u0644\u0641\u0647\u0631\u0633 - Copy.xlsx
+INFO:     192.168.10.56:62036 - "POST /spreadsheet/cells/style-patches HTTP/1.1" 200 OK
+INFO:     192.168.10.56:62036 - "POST /documents/save?auto=true HTTP/1.1" 200 OK
+2026-11-30 11:30:15,786 - INFO - document - Saved document \u0646\u0633\u062e \u0627\u062d\u062a\u064a\u0627\u0637\u064a \u0644\u0644\u0641\u0647\u0631\u0633 - Copy.xlsx
+INFO:     192.168.10.56:62059 - "POST /spreadsheet/cells/style-patches HTTP/1.1" 200 OK
+INFO:     192.168.10.56:62059 - "POST /documents/save?auto=true HTTP/1.1" 200 OK
+2026-11-30 11:30:29,252 - INFO - document - Saved document \u0646\u0633\u062e \u0627\u062d\u062a\u064a\u0627\u0637\u064a \u0644\u0644\u0641\u0647\u0631\u0633 - Copy.xlsx
+INFO:     192.168.10.56:62059 - "POST /spreadsheet/ops HTTP/1.1" 200 OK
+INFO:     192.168.10.56:62059 - "POST /documents/save?auto=true HTTP/1.1" 200 OK
+2026-11-30 11:30:33,427 - INFO - document - Saved document \u0646\u0633\u062e \u0627\u062d\u062a\u064a\u0627\u0637\u064a \u0644\u0644\u0641\u0647\u0631\u0633 - Copy.xlsx
+INFO:     192.168.10.56:62059 - "POST /spreadsheet/cells/style-patches HTTP/1.1" 200 OK
+INFO:     192.168.10.56:62059 - "POST /documents/save?auto=true HTTP/1.1" 200 OK
+2026-11-30 11:30:37,783 - INFO - document - Saved document \u0646\u0633\u062e \u0627\u062d\u062a\u064a\u0627\u0637\u064a \u0644\u0644\u0641\u0647\u0631\u0633 - Copy.xlsx
+INFO:     192.168.10.56:62059 - "POST /spreadsheet/cells/style-patches HTTP/1.1" 200 OK
+INFO:     192.168.10.56:62059 - "POST /documents/save?auto=true HTTP/1.1" 200 OK
+2026-11-30 11:30:42,249 - INFO - document - Saved document \u0646\u0633\u062e \u0627\u062d\u062a\u064a\u0627\u0637\u064a \u0644\u0644\u0641\u0647\u0631\u0633 - Copy.xlsx
+INFO:     192.168.10.56:62059 - "POST /spreadsheet/cells/style-patches HTTP/1.1" 200 OK
+INFO:     192.168.10.56:62059 - "POST /documents/save?auto=true HTTP/1.1" 200 OK
+2026-11-30 11:30:45,592 - INFO - document - Saved document \u0646\u0633\u062e \u0627\u062d\u062a\u064a\u0627\u0637\u064a \u0644\u0644\u0641\u0647\u0631\u0633 - Copy.xlsx
+INFO:     192.168.10.56:62078 - "POST /spreadsheet/cells/styles HTTP/1.1" 200 OK
+INFO:     192.168.10.56:62078 - "POST /documents/save?auto=true HTTP/1.1" 200 OK
+2026-11-30 11:30:54,053 - INFO - document - Saved document \u0646\u0633\u062e \u0627\u062d\u062a\u064a\u0627\u0637\u064a \u0644\u0644\u0641\u0647\u0631\u0633 - Copy.xlsx
+INFO:     192.168.10.56:62078 - "POST /spreadsheet/cells/style-patches HTTP/1.1" 200 OK
+INFO:     192.168.10.56:62078 - "POST /documents/save?auto=true HTTP/1.1" 200 OK
+2026-11-30 11:30:58,732 - INFO - document - Saved document \u0646\u0633\u062e \u0627\u062d\u062a\u064a\u0627\u0637\u064a \u0644\u0644\u0641\u0647\u0631\u0633 - Copy.xlsx
+INFO:     192.168.10.56:62085 - "POST /spreadsheet/cells/style-patches HTTP/1.1" 200 OK
+INFO:     192.168.10.56:62085 - "POST /documents/save?auto=true HTTP/1.1" 200 OK
+2026-11-30 11:31:09,105 - INFO - document - Saved document \u0646\u0633\u062e \u0627\u062d\u062a\u064a\u0627\u0637\u064a \u0644\u0644\u0641\u0647\u0631\u0633 - Copy.xlsx

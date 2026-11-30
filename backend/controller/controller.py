@@ -2,6 +2,7 @@ from backend.document.document import Document
 from backend.storage.excel_storage import ExcelStorage
 from backend.network.client import NetworkClient
 from backend.utils.config import SERVER_IP, SERVER_PORT
+from backend.models.cell_style import CellStylePatch
 from backend.models.spreadsheet_status import SpreadsheetStatus
 
 from backend.services.spreadsheet_service import SpreadsheetService
@@ -497,6 +498,9 @@ class Controller:
             True if the style was applied, otherwise False.
         """
         return self.spreadsheet_service.set_cell_style_ranges(ranges, values, reset)
+
+    def set_cell_style_patches(self, patches: list[CellStylePatch]) -> bool:
+        return self.spreadsheet_service.set_cell_style_patches(patches)
 
     def set_appearance(
         self,

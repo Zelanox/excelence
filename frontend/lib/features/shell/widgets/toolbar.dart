@@ -288,6 +288,217 @@ class Toolbar extends StatelessWidget {
             );
           }
 
+          TextStyleSpec borderStyle({
+            String? top,
+            String? right,
+            String? bottom,
+            String? left,
+            String? color,
+          }) {
+            return TextStyleSpec(
+              borderTopStyle: top,
+              borderTopColor: top == null ? null : color,
+              borderRightStyle: right,
+              borderRightColor: right == null ? null : color,
+              borderBottomStyle: bottom,
+              borderBottomColor: bottom == null ? null : color,
+              borderLeftStyle: left,
+              borderLeftColor: left == null ? null : color,
+            );
+          }
+
+          void applyBorders(String action) {
+            final topRow = selection.startRow < selection.endRow
+                ? selection.startRow
+                : selection.endRow;
+            final bottomRow = selection.startRow > selection.endRow
+                ? selection.startRow
+                : selection.endRow;
+            final leftColumn = selection.startColumn < selection.endColumn
+                ? selection.startColumn
+                : selection.endColumn;
+            final rightColumn = selection.startColumn > selection.endColumn
+                ? selection.startColumn
+                : selection.endColumn;
+            final style = action == 'medium' ? 'medium' : 'thin';
+            final none = action == 'none';
+            final full =
+                action == 'all' || action == 'thin' || action == 'medium';
+            final color = none ? null : '000000';
+            final patches =
+                <
+                  ({
+                    int startRow,
+                    int startColumn,
+                    int endRow,
+                    int endColumn,
+                    TextStyleSpec set,
+                    Set<String> reset,
+                  })
+                >[];
+
+            void add(
+              int startRow,
+              int startColumn,
+              int endRow,
+              int endColumn,
+              TextStyleSpec set,
+            ) {
+              patches.add((
+                startRow: startRow,
+                startColumn: startColumn,
+                endRow: endRow,
+                endColumn: endColumn,
+                set: set,
+                reset: const {},
+              ));
+            }
+
+            if (full || none) {
+              add(
+                topRow,
+                leftColumn,
+                bottomRow,
+                rightColumn,
+                borderStyle(
+                  top: none ? 'none' : style,
+                  right: none ? 'none' : style,
+                  bottom: none ? 'none' : style,
+                  left: none ? 'none' : style,
+                  color: color,
+                ),
+              );
+            } else {
+              add(
+                topRow,
+                leftColumn,
+                topRow,
+                rightColumn,
+                borderStyle(top: style, color: color),
+              );
+              add(
+                bottomRow,
+                leftColumn,
+                bottomRow,
+                rightColumn,
+                borderStyle(bottom: style, color: color),
+              );
+              add(
+                topRow,
+                leftColumn,
+                bottomRow,
+                leftColumn,
+                borderStyle(left: style, color: color),
+              );
+              add(
+                topRow,
+                rightColumn,
+                bottomRow,
+                rightColumn,
+                borderStyle(right: style, color: color),
+              );
+            }
+
+            final activeSheet = spreadsheetController.spreadsheet!.activeSheet;
+            if (topRow > 0) {
+              add(
+                topRow - 1,
+                leftColumn,
+                topRow - 1,
+                rightColumn,
+                borderStyle(bottom: none ? 'none' : style, color: color),
+              );
+            }
+            if (bottomRow + 1 < activeSheet.rows.length) {
+              add(
+                bottomRow + 1,
+                leftColumn,
+                bottomRow + 1,
+                rightColumn,
+                borderStyle(top: none ? 'none' : style, color: color),
+              );
+            }
+            if (leftColumn > 0) {
+              add(
+                topRow,
+                leftColumn - 1,
+                bottomRow,
+                leftColumn - 1,
+                borderStyle(right: none ? 'none' : style, color: color),
+              );
+            }
+            if (rightColumn + 1 < activeSheet.headers.length) {
+              add(
+                topRow,
+                rightColumn + 1,
+                bottomRow,
+                rightColumn + 1,
+                borderStyle(left: none ? 'none' : style, color: color),
+              );
+            }
+
+            spreadsheetController.applyTextStylePatches(patches: patches);
+          }
+
+          Widget borderButton() {
+            return PopupMenuButton<String>(
+              tooltip: appText(context, 'Borders'),
+              enabled: hasCells,
+              icon: touchLayout ? null : const Icon(Icons.border_all),
+              child: touchLayout
+                  ? const SizedBox(
+                      width: 48,
+                      height: 48,
+                      child: Center(child: Icon(Icons.border_all)),
+                    )
+                  : null,
+              onSelected: (value) async {
+                if (value != 'color') {
+                  applyBorders(value);
+                  return;
+                }
+
+                final result = await ColorPickerDialog.show(
+                  context,
+                  title: appText(context, 'Border color'),
+                  initial: active.borderTopColor,
+                  defaultLabel: appText(context, 'Black'),
+                  allowNoFill: false,
+                );
+                if (result == null) {
+                  return;
+                }
+
+                spreadsheetController.applyTextStyle(
+                  startRow: selection.startRow,
+                  startColumn: selection.startColumn,
+                  endRow: selection.endRow,
+                  endColumn: selection.endColumn,
+                  set: TextStyleSpec(
+                    borderTopColor: result.value,
+                    borderRightColor: result.value,
+                    borderBottomColor: result.value,
+                    borderLeftColor: result.value,
+                  ),
+                );
+              },
+              itemBuilder: (context) => [
+                for (final (value, label) in const [
+                  ('all', 'All borders'),
+                  ('outer', 'Outer borders'),
+                  ('none', 'No borders'),
+                  ('thin', 'Thin borders'),
+                  ('medium', 'Medium borders'),
+                  ('color', 'Border color'),
+                ])
+                  PopupMenuItem(
+                    value: value,
+                    child: Text(appText(context, label)),
+                  ),
+              ],
+            );
+          }
+
           final fontLabel = describeTextStyle(
             active,
             emptyLabel: appText(context, 'Font...'),
@@ -411,6 +622,7 @@ class Toolbar extends StatelessWidget {
               ],
             ),
             numberFormatButton(),
+            borderButton(),
             const SizedBox(width: 4),
           ];
 

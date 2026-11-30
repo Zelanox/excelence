@@ -432,7 +432,7 @@ def sheet_op(op):
     return {"client_batch_id": "bs", "ops": [op]}
 
 
-def test_add_sheet_reports_its_id_and_leaves_the_open_sheet_open():
+def test_add_sheet_reports_its_id_and_makes_the_new_sheet_active():
     with tempfile.TemporaryDirectory() as folder:
         c = make_controller(folder)
         before = ids(c)
@@ -442,7 +442,7 @@ def test_add_sheet_reports_its_id_and_leaves_the_open_sheet_open():
         added = outcome.applied[0]
         assert c.sheets() == ["Sheet1", "Other"]
         assert added["id"] == c.sheet_ids()[1] and added["id"] != before[2]
-        assert c.current_sheet() == "Sheet1" and ids(c) == before
+        assert c.current_sheet() == "Other" and ids(c)[2] == added["id"]
 
 
 def test_rename_sheet_and_delete_sheet_work_by_id():
@@ -636,6 +636,43 @@ def test_number_format_is_supported_by_collaboration_style_operations():
             lambda: run(
                 controller,
                 batch(sheet, style_op(rows, columns, {"number_format": "custom"})),
+            )
+        )
+        assert error.code == INVALID_VALUE
+
+
+def test_border_style_fields_are_validated_in_collaboration_operations():
+    with tempfile.TemporaryDirectory() as folder:
+        controller = make_controller(folder)
+        rows, columns, sheet = ids(controller)
+        run(
+            controller,
+            batch(
+                sheet,
+                style_op(
+                    rows,
+                    columns,
+                    {
+                        "border_top_style": "thin",
+                        "border_top_color": "#123456",
+                    },
+                ),
+            ),
+        )
+        assert {
+            tuple(sorted(style.items()))
+            for style in styled_cells(controller).values()
+        } == {
+            (
+                ("border_top_color", "123456"),
+                ("border_top_style", "thin"),
+            )
+        }
+
+        error = refused(
+            lambda: run(
+                controller,
+                batch(sheet, style_op(rows, columns, {"border_left_style": "double"})),
             )
         )
         assert error.code == INVALID_VALUE
