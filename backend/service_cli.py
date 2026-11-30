@@ -10,6 +10,9 @@
     excelence-server autostart on | off | status
     excelence-server setup         set the access token and port (start here)
     excelence-server discover      look for servers on the network (tests "Find server")
+    excelence-server publish-update --version 1.2.0 --build 7 [--notes TEXT]
+                                    [--minimum-build N] [--windows ZIP] [--android APK]
+    excelence-server update-status show what clients would be offered
     excelence-server config        create the settings file
     excelence-server config show   show the settings and the address for the app
     excelence-server config set <token|port|host|documents> <value>
@@ -39,11 +42,13 @@ Usage: excelence-server [command]
   autostart on|off|status
                       start the server when you log in to Windows
   discover            look for servers on the network the way the app's Find server does
+  publish-update      publish a new client for the apps to install (see docs/UPDATES.md)
+  update-status       show which update the apps are offered
   setup               ask for the access token and port, save them, and show
                       what to type into the app (run this first)
   config              create the settings file (excelence.env)
   config show         show the settings and the address for the app
-  config set NAME VALUE   change one setting: token, port, host, documents
+  config set NAME VALUE   change one setting: token, port, host, documents, updates
   config unset NAME   remove one setting
   config token        replace the access token with a new random one
   help                show this text
@@ -60,6 +65,71 @@ def _emit(outcome: control.Outcome) -> int:
     stream = sys.stdout if outcome.code in (control.EXIT_OK, control.EXIT_NOT_RUNNING) else sys.stderr
     print(outcome.message, file=stream)
     return outcome.code
+
+
+def _publish_update(rest: list[str], where: control.ServicePaths) -> int:
+    """``excelence-server publish-update``: see docs/UPDATES.md."""
+    import argparse
+    from pathlib import Path
+
+    from backend import updates
+
+    class _Quiet(argparse.ArgumentParser):
+        def error(self, message):  # report through our own exit code, never exit()
+            raise ValueError(message)
+
+    parser = _Quiet(prog="excelence-server publish-update", add_help=False)
+    parser.add_argument("--version", required=True)
+    parser.add_argument("--build", required=True)
+    parser.add_argument("--notes", default="")
+    parser.add_argument("--minimum-build", dest="minimum_build", default=None)
+    parser.add_argument("--windows", default=None)
+    parser.add_argument("--android", default=None)
+
+    try:
+        options = parser.parse_args(rest)
+    except ValueError as error:
+        print(f"{error}\nUsage: excelence-server publish-update --version 1.2.0 --build 7 "
+              "[--notes TEXT] [--minimum-build N] [--windows ZIP] [--android APK]", file=sys.stderr)
+        return control.EXIT_USAGE
+
+    folder = updates.updates_dir(where.root)
+    packages = {
+        "windows": Path(options.windows) if options.windows else None,
+        "android": Path(options.android) if options.android else None,
+    }
+
+    try:
+        written = updates.publish(
+            folder,
+            version=options.version,
+            build=options.build,
+            notes=options.notes,
+            packages=packages,
+            minimum_build=options.minimum_build,
+        )
+    except updates.UpdateError as error:
+        print(f"Nothing was published. {error}", file=sys.stderr)
+        return control.EXIT_FAILED
+
+    for platform, entry in written.items():
+        print(f"Published {platform}: version {entry['version']} (build {entry['build']}), "
+              f"{entry['size']:,} bytes, SHA-256 {entry['sha256']}")
+
+    print(f"Folder: {folder}\nThe apps offer it the next time they check. The server does not need a restart.")
+    return control.EXIT_OK
+
+
+def _update_status(where: control.ServicePaths) -> int:
+    from backend import updates
+
+    try:
+        print(updates.describe(updates.updates_dir(where.root)))
+    except updates.UpdateError as error:
+        print(error, file=sys.stderr)
+        return control.EXIT_FAILED
+
+    return control.EXIT_OK
 
 
 def main(
@@ -135,6 +205,12 @@ def main(
 
     if command == "discover":
         return _emit(control.run_discover(where))
+
+    if command == "publish-update":
+        return _publish_update(rest, where)
+
+    if command == "update-status":
+        return _update_status(where)
 
     if command == "setup":
         return _emit(control.run_setup(where))

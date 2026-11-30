@@ -9,7 +9,7 @@ Three work items, in this order: **A** toolbar fits any width, **B** File menu, 
 - Toolbar (`toolbar.dart`): one fixed `Row`, 48 px high: bold, italic, underline, strikethrough, text color, fill color, "Font..." button, spacer, Settings. It overflows on a phone.
 - File menu (`app_menu_bar.dart`): New, Open..., Save only. Edit, View, Insert, Data, Tools, Help are plain text.
 - Backend document routes: create, upload, open, rename, save, reload, close, delete. **No "save as" / copy route.** Rename and delete are refused while the file is open in a shared session.
-- Cell style (`CellStyle`, `TextStyleSpec`): bold, italic, underline, strikethrough, font family, font size, color, background. **No alignment, number format or borders anywhere** (backend model, xlsx read/write, ops, client, grid).
+- Cell style (`CellStyle`, `TextStyleSpec`): text styling, fill, alignment, number format, and per-side borders. C1/C2 are delivered; C3 border styling is tracked below.
 
 ---
 
@@ -84,10 +84,11 @@ Order: C1 alignment, C2 number format, C3 borders. Each needs the same chain: ba
 - Acceptance: formatting table tests (value, format, expected text) for each preset including 0, negative, 1e15, 0.000001, empty, text, error; .xlsx round trip keeps the format code.
 
 ### C3. Borders
-- Per cell: top, right, bottom, left, each with style (thin, medium, none) and color. Presets: all, outer, none.
-- RTL: sides are physical.
-- Edge: shared edge between two cells (the later write wins, stored on both so removal is clean); grid line color interaction; performance with 100k bordered cells.
-- Acceptance: round trip through .xlsx; render test; remote sync; benchmark shows no regression on open of 10k rows.
+- Per cell: top, right, bottom, left, each with style (thin, medium, none) and optional six-digit color. Sides inherit independently from sheet defaults; reset clears an override. Presets: all, outer, none, thin, and medium; border color is selectable.
+- RTL: sides are physical. Outer-border actions mirror the corresponding edge onto an adjacent cell so the visible shared edge stays continuous.
+- The default grid lines remain visible when a border is set to none; border color only affects an explicitly thin/medium side.
+- Acceptance: per-side style/color round trips through .xlsx; explicit none overrides a sheet default and resets to inheritance; render test covers weight and color; presets apply as one undoable request and include adjacent perimeter edges; API style patches preserve border and number-format fields.
+- Deferred: formatting-operation broadcast to remote collaborators is part of phase 5b-6. Measure 100k bordered cells and confirm no regression on 10k-row open before closing the performance follow-up.
 
 ---
 
@@ -165,7 +166,7 @@ Every top menu (File, Edit, View, Insert, Data, Tools, Help) opens. Items whose 
 
 **Size.** Phase 1 is moderate, phase 2 large, phases 3 and the server prerequisites large. Recommended as its own release after the first packaged version.
 
-## H. Updates served by the server (PROPOSED - not built, confirm first)
+## H. Updates served by the server (phase 1 BUILT - needs your test; phases 2 and 3 not built)
 
 **Purpose.** Publish a new client once, on the server; every Windows PC and Android phone fetches and installs it by itself. No copying files by hand.
 
@@ -187,3 +188,29 @@ Every top menu (File, Edit, View, Insert, Data, Tools, Help) opens. Items whose 
 **Acceptance.** Publish build 2 on the server; a client running build 1 shows the offer, installs and restarts as build 2 with its saved address and token intact; a corrupted download is refused; a phone does the same with the APK. Tests: manifest read/write and the publish command, hash check, newer-build comparison, required-update rule, download failure handling.
 
 **Phases (each releasable).** (1) Server: publish command, manifest and file routes - testable here. (2) App: check, offer, download, verify, Windows install. (3) Android install.
+
+### H1. Phase 1 in detail (server side)
+
+**Purpose.** Let the person running the server publish a client package once, and let any authorised client read what is available and download it.
+
+**Inputs.** `publish-update --version X.Y.Z --build N [--notes TEXT] [--minimum-build M] [--windows ZIP] [--android APK]` (at least one package). Settings: `EXCELENCE_UPDATES_DIR` (`config set updates <folder>`), default `updates` beside the server.
+
+**Outputs.** The package copied into the updates folder as `excelence-<platform>-<version>+<build>.<zip|apk>`; `manifest.json` with one entry per platform (version, build, notes, file, size, SHA-256, minimum_build, published_at); `GET /updates/manifest` returns it (404 when nothing is published, 503 when it is damaged); `GET /updates/files/<name>` returns a file listed in it. Both need the access token. `update-status` prints what is published.
+
+**Rules.**
+- Version is three numbers (1.2.0). Build is a whole number of 1 or more and must be higher than the build already published for that platform; equal or lower is refused (this also covers a downgrade and publishing the same build twice).
+- `--minimum-build` is optional, at least 1, and not above the build. A client whose own build is below it must update (the app's rule, phase 2).
+- Notes: up to 2000 characters, may be empty.
+- A Windows package must be a `.zip` that opens as an archive; an Android package must be an `.apk` that opens as an archive and contains `AndroidManifest.xml`. Empty, missing, renamed or non-archive files are refused.
+- Publishing one platform leaves the other platform's entry untouched.
+- The manifest is replaced last, by rename; if anything fails before that, the previous update stays fully available, and no partial file is left. The superseded package is deleted only after the new manifest is in place.
+- Only files named in the manifest are served; any other name (another file, `..`, an old package) gets 404. A listed file that is missing or whose size differs is reported as a server problem (503), not served.
+- The server needs no restart after publishing.
+
+**Errors.** Every refusal says what was wrong and that nothing was published; the command exits 2 for wrong usage and 3 for a refused publish. A damaged manifest is reported, never treated as "no update".
+
+**Acceptance.** (1) Publishing Windows build 2 then `update-status` shows it, and the downloaded file's SHA-256 equals the manifest's. (2) Publishing build 2 again, or build 1, is refused and the folder is unchanged. (3) A truncated, empty, or wrong-type package is refused. (4) With the server running, `GET /updates/manifest` without a token is 401, with it 200, and 404 before anything is published. (5) A request for `secret.txt` or `../x` in the updates folder never returns its contents.
+
+**Not in phase 1 (by design).** Resumable downloads, package signing, publishing at the same moment from two windows (do one at a time), updating the server itself.
+
+**Impact analysis.** New files and two new routes only. Existing routes, settings and the collaboration layer are untouched; the only edits to existing code are registering the router, one new `config set` name (`updates`), and two new commands in the command-line tool.

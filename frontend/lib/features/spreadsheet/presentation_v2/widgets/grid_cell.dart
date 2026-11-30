@@ -7,6 +7,7 @@ import '../../fonts/font_catalog.dart';
 import '../../models/cell_position.dart';
 import '../../models/cell_number_formatter.dart';
 import '../../models/selection_model.dart';
+import '../../models/text_style_spec.dart';
 
 /// A single spreadsheet cell.
 ///
@@ -36,6 +37,7 @@ class GridCell extends StatefulWidget {
     required this.viewportController,
     required this.gridFocusNode,
     this.onDragStart,
+    this.onDragUpdate,
     this.onDragEnter,
     this.onDragEnd,
     this.enableTouchRangeSelection = false,
@@ -67,7 +69,15 @@ class GridCell extends StatefulWidget {
 
   /// Called when a drag gesture begins on this cell (mouse-down + move).
   /// The grid uses this to start a range selection anchored here.
-  final void Function(int row, int column)? onDragStart;
+  final void Function(
+    int row,
+    int column,
+    Offset localPosition,
+    Offset globalPosition,
+  )?
+  onDragStart;
+
+  final ValueChanged<Offset>? onDragUpdate;
 
   /// Called when the pointer enters this cell's bounds while a drag is in
   /// progress (regardless of which cell the drag started on). The grid
@@ -81,7 +91,12 @@ class GridCell extends StatefulWidget {
   /// Touch devices use a long-press before dragging to select a range, so
   /// ordinary one-finger drags remain available for scrolling the grid.
   final bool enableTouchRangeSelection;
-  final void Function(int row, int column, double localY, double globalY)?
+  final void Function(
+    int row,
+    int column,
+    Offset localPosition,
+    Offset globalPosition,
+  )?
   onTouchRangeDragStart;
   final ValueChanged<Offset>? onTouchRangeDragUpdate;
   final VoidCallback? onTouchRangeDragEnd;
@@ -115,7 +130,13 @@ class GridCell extends StatefulWidget {
   /// [isFormulaReferencePickingActive] is true - the start of dragging
   /// out a range reference like "B1:B3", as opposed to [onDragStart]
   /// which is for normal cell-range selection outside of formula editing.
-  final void Function(int row, int column)? onReferenceRangeDragStart;
+  final void Function(
+    int row,
+    int column,
+    Offset localPosition,
+    Offset globalPosition,
+  )?
+  onReferenceRangeDragStart;
 
   /// Called when the pointer enters this cell's bounds during an
   /// in-progress reference-range drag.
@@ -287,27 +308,54 @@ class _GridCellState extends State<GridCell> {
   BoxBorder _cellBorder({
     required _SelectionEdges? edges,
     required Color gridColor,
+    required TextStyleSpec style,
+    required bool isRtl,
     Color rangeColor = Colors.blue,
     double rangeWidth = 2,
   }) {
     final gridline = BorderSide(color: gridColor, width: 0.5);
     final rangeLine = BorderSide(color: rangeColor, width: rangeWidth);
 
-    if (edges == null) {
-      return Border.fromBorderSide(gridline);
+    BorderSide styledSide(String name) {
+      final borderStyle = switch (name) {
+        'top' => style.borderTopStyle,
+        'right' => style.borderRightStyle,
+        'bottom' => style.borderBottomStyle,
+        _ => style.borderLeftStyle,
+      };
+      final borderColor = switch (name) {
+        'top' => style.borderTopColor,
+        'right' => style.borderRightColor,
+        'bottom' => style.borderBottomColor,
+        _ => style.borderLeftColor,
+      };
+
+      if (borderStyle != 'thin' && borderStyle != 'medium') {
+        return gridline;
+      }
+
+      return BorderSide(
+        color: parseHexColor(borderColor) ?? Colors.black,
+        width: borderStyle == 'medium' ? 2 : 1,
+      );
     }
 
-    // edges.left/right are LOGICAL: "left" means the side toward the
-    // range's first (lowest-index) column, "right" the side toward its
-    // last. In RTL, column 0 renders on the physical right, so these must
-    // resolve as start/end against the ambient Directionality rather than
-    // physical left/right - otherwise the range's outer vertical edges
-    // land on the wrong sides of the boundary cells.
-    return BorderDirectional(
-      top: edges.top ? rangeLine : gridline,
-      bottom: edges.bottom ? rangeLine : gridline,
-      start: edges.left ? rangeLine : gridline,
-      end: edges.right ? rangeLine : gridline,
+    final selectedLeft = edges == null
+        ? false
+        : isRtl
+        ? edges.right
+        : edges.left;
+    final selectedRight = edges == null
+        ? false
+        : isRtl
+        ? edges.left
+        : edges.right;
+
+    return Border(
+      top: edges?.top == true ? rangeLine : styledSide('top'),
+      right: selectedRight ? rangeLine : styledSide('right'),
+      bottom: edges?.bottom == true ? rangeLine : styledSide('bottom'),
+      left: selectedLeft ? rangeLine : styledSide('left'),
     );
   }
 
@@ -523,12 +571,13 @@ class _GridCellState extends State<GridCell> {
         }
 
         return MouseRegion(
-          onEnter: (_) {
+          onEnter: (event) {
             if (widget.isFormulaReferencePickingActive) {
               widget.onReferenceRangeDragEnter?.call(widget.row, widget.column);
             } else {
               widget.onDragEnter?.call(widget.row, widget.column);
             }
+            widget.onDragUpdate?.call(event.position);
           },
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
@@ -569,8 +618,8 @@ class _GridCellState extends State<GridCell> {
                 ? (details) => widget.onTouchRangeDragStart?.call(
                     widget.row,
                     widget.column,
-                    details.localPosition.dy,
-                    details.globalPosition.dy,
+                    details.localPosition,
+                    details.globalPosition,
                   )
                 : null,
             onLongPressMoveUpdate: widget.enableTouchRangeSelection
@@ -583,16 +632,28 @@ class _GridCellState extends State<GridCell> {
                 : null,
             onPanStart: widget.enableTouchRangeSelection
                 ? null
-                : (_) {
+                : (details) {
                     if (widget.isFormulaReferencePickingActive) {
                       widget.onReferenceRangeDragStart?.call(
                         widget.row,
                         widget.column,
+                        details.localPosition,
+                        details.globalPosition,
                       );
                     } else {
-                      widget.onDragStart?.call(widget.row, widget.column);
+                      widget.onDragStart?.call(
+                        widget.row,
+                        widget.column,
+                        details.localPosition,
+                        details.globalPosition,
+                      );
                     }
                   },
+            onPanUpdate: widget.enableTouchRangeSelection
+                ? null
+                : (details) => widget.onDragUpdate?.call(
+                    details.globalPosition,
+                  ),
             onPanEnd: widget.enableTouchRangeSelection
                 ? null
                 : (_) {
@@ -602,6 +663,18 @@ class _GridCellState extends State<GridCell> {
                       widget.onDragEnd?.call();
                     }
                   },
+            onPanCancel: widget.enableTouchRangeSelection
+                ? null
+                : () {
+                    if (widget.isFormulaReferencePickingActive) {
+                      widget.onReferenceRangeDragEnd?.call();
+                    } else {
+                      widget.onDragEnd?.call();
+                    }
+                  },
+            onLongPressCancel: widget.enableTouchRangeSelection
+                ? () => widget.onTouchRangeDragEnd?.call()
+                : null,
             child:
                 ValueListenableBuilder<
                   ({CellPosition? start, CellPosition? end})
@@ -643,12 +716,16 @@ class _GridCellState extends State<GridCell> {
                             ? _cellBorder(
                                 edges: referenceRangeEdges,
                                 gridColor: gridColor,
+                                style: effectiveTextStyle,
+                                isRtl: sheet.isRtl,
                                 rangeColor: Colors.orange,
                                 rangeWidth: 1,
                               )
                             : _cellBorder(
                                 edges: selectionEdges,
                                 gridColor: gridColor,
+                                style: effectiveTextStyle,
+                                isRtl: sheet.isRtl,
                               ),
                       ),
                       alignment: cellAlignment,

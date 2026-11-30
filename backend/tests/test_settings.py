@@ -159,20 +159,18 @@ def test_server_with_token_or_only_this_pc_may_start():
     assert startup_problem(load_settings({"EXCELENCE_HOST": "127.0.0.1"})) is None
 
 
-def test_runner_refuses_to_listen_on_the_network_without_a_token():
-    from backend import run_server
+def test_runner_refuses_to_listen_on_the_network_without_a_token(tmp_path, monkeypatch):
+    from backend import run_server, service_control
 
-    saved = {name: os.environ.get(name) for name in ("EXCELENCE_HOST", "EXCELENCE_ACCESS_TOKEN")}
-    os.environ["EXCELENCE_HOST"] = "0.0.0.0"
-    os.environ.pop("EXCELENCE_ACCESS_TOKEN", None)
-    try:
-        assert run_server.main([]) == 2
-    finally:
-        for name, value in saved.items():
-            if value is None:
-                os.environ.pop(name, None)
-            else:
-                os.environ[name] = value
+    # Isolate from this PC: a real excelence.env (with a token) or a running
+    # background server must not change the result.
+    isolated = service_control.ServicePaths(root=tmp_path, logs_dir=tmp_path / "logs")
+    monkeypatch.setattr(service_control, "default_paths", lambda: isolated)
+    monkeypatch.setenv("EXCELENCE_HOST", "0.0.0.0")
+    monkeypatch.delenv("EXCELENCE_ACCESS_TOKEN", raising=False)
+
+    assert run_server.main([]) == 2
+    assert not (tmp_path / "run").exists() or not any((tmp_path / "run").glob("*.pid"))
 
 
 # ---- discovery settings ----

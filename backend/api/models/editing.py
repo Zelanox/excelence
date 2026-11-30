@@ -99,6 +99,17 @@ class TextStyleFields(BaseModel):
 
     vertical_alignment: Literal["top", "center", "bottom"] | None = Field(default=None, description="Vertical text alignment.")
 
+    number_format: Literal["general", "number", "percent", "currency", "date", "text"] | None = None
+
+    border_top_style: Literal["thin", "medium", "none"] | None = None
+    border_top_color: str | None = None
+    border_right_style: Literal["thin", "medium", "none"] | None = None
+    border_right_color: str | None = None
+    border_bottom_style: Literal["thin", "medium", "none"] | None = None
+    border_bottom_color: str | None = None
+    border_left_style: Literal["thin", "medium", "none"] | None = None
+    border_left_color: str | None = None
+
 
 class CellStyleRequest(BaseModel):
 
@@ -150,6 +161,15 @@ class CellStylesRequest(BaseModel):
     style: TextStyleFields = Field(default_factory=TextStyleFields, description="Fields to set on every cell in every range.")
 
     reset: list[str] = Field(default_factory=list, description="Fields to return to 'inherit from the sheet default'.", json_schema_extra={"example": ["bold"]})
+
+
+class CellStylePatchRange(CellRange):
+    style: TextStyleFields = Field(default_factory=TextStyleFields)
+    reset: list[str] = Field(default_factory=list)
+
+
+class CellStylePatchesRequest(BaseModel):
+    patches: list[CellStylePatchRange] = Field(..., min_length=1)
 
 
 class TextDefaultsRequest(BaseModel):

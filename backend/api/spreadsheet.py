@@ -545,6 +545,33 @@ def set_cell_styles(
 
 
 @router.post(
+    "/cells/style-patches",
+    response_model=SpreadsheetEditResponse
+)
+def set_cell_style_patches(
+    request: CellStylePatchesRequest,
+    controller: Controller = Depends(get_controller)
+):
+    """Apply different cell styles to several ranges as one undoable edit."""
+    patches = [
+        (
+            (patch.start_row, patch.start_column, patch.end_row, patch.end_column),
+            patch.style.model_dump(exclude_none=True),
+            patch.reset,
+        )
+        for patch in request.patches
+    ]
+    success = controller.set_cell_style_patches(patches)
+
+    message = "Cell styles updated." if success else "Unable to update cell styles."
+    return SpreadsheetEditResponse(
+        success=success,
+        message=message,
+        **_grid_fields(controller)
+    )
+
+
+@router.post(
     "/appearance",
     response_model=SpreadsheetEditResponse
 )

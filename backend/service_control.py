@@ -215,6 +215,7 @@ CONFIG_KEYS = {
     "port": "EXCELENCE_PORT",
     "token": "EXCELENCE_ACCESS_TOKEN",
     "documents": "EXCELENCE_DOCUMENTS_DIR",
+    "updates": "EXCELENCE_UPDATES_DIR",
     "discovery": "EXCELENCE_DISCOVERY",
     "discovery-port": "EXCELENCE_DISCOVERY_PORT",
 }

@@ -6,7 +6,7 @@ from typing import Any
 
 import pandas as pd
 
-from backend.models.cell_style import NO_FILL, CellStyle
+from backend.models.cell_style import NO_FILL, CellStyle, CellStylePatch
 from backend.models.formula_refs import RefChange, adjust_formula
 from backend.models.sheet_appearance import SheetAppearance
 from backend.models.spreadsheet_row import SpreadsheetRow
@@ -980,17 +980,26 @@ class Sheet:
         if not isinstance(ranges, (list, tuple)) or not ranges:
             return False
 
-        view = self.active_view if self.active_view is not None else self.dataframe
+        return self.set_cell_style_patches(
+            [(rectangle, values, reset) for rectangle in ranges]
+        )
 
-        # Validate the patch once up front so a bad request can't leave a
-        # half-applied selection behind.
-        if CellStyle().apply_patch(values, reset) is None:
+    def set_cell_style_patches(
+        self,
+        patches: list[CellStylePatch],
+    ) -> bool:
+        """Apply different validated styles to several view-coordinate ranges atomically."""
+        if not isinstance(patches, (list, tuple)) or not patches:
             return False
 
-        resolved: list[tuple[list[int], list[str]]] = []
+        view = self.active_view if self.active_view is not None else self.dataframe
+        resolved: list[tuple[list[int], list[str], dict[str, Any], list[str]]] = []
 
-        for rectangle in ranges:
+        for rectangle, values, reset in patches:
             if not isinstance(rectangle, (list, tuple)) or len(rectangle) != 4:
+                return False
+
+            if CellStyle().apply_patch(values, reset) is None:
                 return False
 
             if any(isinstance(c, bool) or not isinstance(c, int) for c in rectangle):
@@ -1012,9 +1021,14 @@ class Sheet:
             if positions is None:
                 return False
 
-            resolved.append((positions, list(view.columns[column_low:column_high + 1])))
+            resolved.append((
+                positions,
+                list(view.columns[column_low:column_high + 1]),
+                values or {},
+                reset or [],
+            ))
 
-        for positions, names in resolved:
+        for positions, names, values, reset in resolved:
             for position in positions:
                 row_styles = self.cell_styles.get(position, {})
 

@@ -26,6 +26,14 @@ FIELDS = BOOL_FIELDS + (
     "horizontal_alignment",
     "vertical_alignment",
     "number_format",
+    "border_top_style",
+    "border_top_color",
+    "border_right_style",
+    "border_right_color",
+    "border_bottom_style",
+    "border_bottom_color",
+    "border_left_style",
+    "border_left_color",
 )
 
 # A cell fill of "NONE" means "explicitly no fill" - distinct from unset
@@ -50,6 +58,12 @@ NUMBER_FORMAT_CODES = {
 NUMBER_FORMATS_BY_CODE = {
     code: name for name, code in NUMBER_FORMAT_CODES.items()
 }
+
+CellStylePatch = tuple[
+    tuple[int, int, int, int],
+    dict[str, Any] | None,
+    list[str] | None,
+]
 
 
 def _normalize_field(name: str, value: Any) -> tuple[bool, Any]:
@@ -131,6 +145,22 @@ def _normalize_field(name: str, value: Any) -> tuple[bool, Any]:
             return True, value
         return False, None
 
+    if name.endswith("_style") and name.startswith("border_"):
+        if value in ("thin", "medium", "none"):
+            return True, value
+        return False, None
+
+    if name.endswith("_color") and name.startswith("border_"):
+        if not isinstance(value, str):
+            return False, None
+
+        match = _COLOR_PATTERN.match(value.strip())
+
+        if match is None:
+            return False, None
+
+        return True, match.group(1).upper()
+
     return False, None
 
 
@@ -150,6 +180,14 @@ class CellStyle:
     horizontal_alignment: str | None = None
     vertical_alignment: str | None = None
     number_format: str | None = None
+    border_top_style: str | None = None
+    border_top_color: str | None = None
+    border_right_style: str | None = None
+    border_right_color: str | None = None
+    border_bottom_style: str | None = None
+    border_bottom_color: str | None = None
+    border_left_style: str | None = None
+    border_left_color: str | None = None
 
     def is_empty(self) -> bool:
         return all(getattr(self, name) is None for name in FIELDS)

@@ -17,9 +17,7 @@ SheetModel sheet({
       for (var r = 0; r < 2; r++)
         RowModel(
           index: r,
-          cells: [
-            for (var c = 0; c < 2; c++) CellModel(row: r, column: c),
-          ],
+          cells: [for (var c = 0; c < 2; c++) CellModel(row: r, column: c)],
         ),
     ],
     sheetId: sheetId,
@@ -29,6 +27,25 @@ SheetModel sheet({
 }
 
 void main() {
+  test('builds a sheet operation batch without a target sheet ID', () {
+    expect(
+      buildOpsBatch(
+        ops: [
+          {'op': 'rename_sheet', 'sheet': 's1', 'name': 'Archive'},
+        ],
+        clientBatchId: 'b-2',
+        baseRevision: 9,
+      ),
+      {
+        'client_batch_id': 'b-2',
+        'base_revision': 9,
+        'ops': [
+          {'op': 'rename_sheet', 'sheet': 's1', 'name': 'Archive'},
+        ],
+      },
+    );
+  });
+
   test('names rows, columns and the sheet by their IDs', () {
     final batch = buildSetCellsBatch(
       sheet: sheet(),
@@ -56,6 +73,19 @@ void main() {
     });
   });
 
+  test('returns no generic batch for an empty or oversized operation list', () {
+    expect(buildOpsBatch(ops: const [], clientBatchId: 'b'), isNull);
+    expect(
+      buildOpsBatch(
+        ops: [
+          for (var i = 0; i <= maxOpsBatchSize; i++) {'op': 'delete_row'},
+        ],
+        clientBatchId: 'b',
+      ),
+      isNull,
+    );
+  });
+
   test('an empty value is sent as the empty text, like the older request', () {
     final batch = buildSetCellsBatch(
       sheet: sheet(),
@@ -73,15 +103,27 @@ void main() {
     final edits = [(row: 0, column: 0, value: 'x')];
 
     expect(
-      buildSetCellsBatch(sheet: sheet(sheetId: ''), edits: edits, clientBatchId: 'b'),
+      buildSetCellsBatch(
+        sheet: sheet(sheetId: ''),
+        edits: edits,
+        clientBatchId: 'b',
+      ),
       isNull,
     );
     expect(
-      buildSetCellsBatch(sheet: sheet(rowIds: const ['r1']), edits: edits, clientBatchId: 'b'),
+      buildSetCellsBatch(
+        sheet: sheet(rowIds: const ['r1']),
+        edits: edits,
+        clientBatchId: 'b',
+      ),
       isNull,
     );
     expect(
-      buildSetCellsBatch(sheet: sheet(columnIds: const []), edits: edits, clientBatchId: 'b'),
+      buildSetCellsBatch(
+        sheet: sheet(columnIds: const []),
+        edits: edits,
+        clientBatchId: 'b',
+      ),
       isNull,
     );
   });
@@ -103,12 +145,16 @@ void main() {
       ),
       isNull,
     );
-    expect(buildSetCellsBatch(sheet: sheet(), edits: const [], clientBatchId: 'b'), isNull);
+    expect(
+      buildSetCellsBatch(sheet: sheet(), edits: const [], clientBatchId: 'b'),
+      isNull,
+    );
     expect(
       buildSetCellsBatch(
         sheet: sheet(),
         edits: [
-          for (var i = 0; i <= maxOpsBatchSize; i++) (row: 0, column: 0, value: '$i'),
+          for (var i = 0; i <= maxOpsBatchSize; i++)
+            (row: 0, column: 0, value: '$i'),
         ],
         clientBatchId: 'b',
       ),

@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "platforms": {
+    "windows": {
+      "version": "1.0.1",
+      "build": 2,
+      "notes": "",
+      "file": "excelence-windows-1.0.1+2.zip",
+      "size": 510,
+      "sha256": "795ecfabe37a36a6cc37ba6cd8fe74d0e53a19a11a25e26606b33f5c67edde4a",
+      "minimum_build": null,
+      "published_at": "2026-12-05T18:49:20+00:00"
+    }
+  }
+}

@@ -111,3 +111,56 @@ def test_api_returns_stable_ids_for_rows_columns_and_sheets():
             assert renamed["sheet_ids"] == sheets["sheet_ids"]      # same ID after a rename
         finally:
             controller.document.documents_folder = original_folder
+
+
+@without_access_token
+def test_style_patches_api_preserves_number_format_and_border_fields():
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        workbook_path = os.path.join(tmp_dir, "styles.xlsx")
+        workbook = Workbook()
+        workbook.active.append(["value"])
+        workbook.active.append([0])
+        workbook.save(workbook_path)
+
+        original_folder = controller.document.documents_folder
+        controller.document.documents_folder = tmp_dir
+
+        try:
+            assert client.post(
+                "/documents/open",
+                json={"filename": os.path.basename(workbook_path)},
+            ).status_code == 200
+
+            response = client.post(
+                "/spreadsheet/cells/style-patches",
+                json={
+                    "patches": [
+                        {
+                            "start_row": 0,
+                            "start_column": 0,
+                            "end_row": 0,
+                            "end_column": 0,
+                            "style": {
+                                "number_format": "date",
+                                "border_top_style": "thin",
+                            },
+                        }
+                    ]
+                },
+            )
+            assert response.status_code == 200
+            assert response.json()["success"] is True
+
+            cell_styles = client.get("/spreadsheet/data").json()["cell_styles"]
+            assert cell_styles == [
+                {
+                    "row": 0,
+                    "column": 0,
+                    "style": {
+                        "number_format": "date",
+                        "border_top_style": "thin",
+                    },
+                }
+            ]
+        finally:
+            controller.document.documents_folder = original_folder

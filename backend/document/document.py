@@ -5,7 +5,7 @@ import os
 from copy import copy
 import pandas as pd
 from openpyxl import Workbook
-from openpyxl.styles import Font, PatternFill
+from openpyxl.styles import Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
 from openpyxl.utils.dataframe import dataframe_to_rows
 from openpyxl.workbook.defined_name import DefinedName
@@ -20,6 +20,7 @@ from backend.models.cell_style import (
     NUMBER_FORMATS_BY_CODE,
     NUMBER_FORMAT_CODES,
     CellStyle,
+    CellStylePatch,
 )
 from backend.storage.app_state import AppState
 from backend.models.sheet_appearance import SheetAppearance
@@ -1166,6 +1167,22 @@ class Document:
         self.modified = True
         return True
 
+    def set_cell_style_patches(self, patches: list[CellStylePatch]) -> bool:
+        """Apply multiple cell-style patches as one undoable change."""
+        if self.workbook is None:
+            return False
+
+        history_entry = self._capture_history()
+        success = self.spreadsheet.set_cell_style_patches(patches)
+
+        if not success:
+            return False
+
+        self._commit_history(history_entry)
+        self._sync_active_sheet()
+        self.modified = True
+        return True
+
     def set_text_defaults(
         self,
         values: dict[str, Any] | None = None,
@@ -1859,6 +1876,40 @@ class Document:
             if number_format is not None:
                 cell.number_format = number_format
 
+            border_values = (
+                style.border_top_style,
+                style.border_top_color,
+                style.border_right_style,
+                style.border_right_color,
+                style.border_bottom_style,
+                style.border_bottom_color,
+                style.border_left_style,
+                style.border_left_color,
+            )
+
+            if any(value is not None for value in border_values):
+                def side(name: str) -> Side:
+                    border_style = getattr(style, f"border_{name}_style")
+                    color = getattr(style, f"border_{name}_color")
+
+                    if border_style == "none":
+                        return Side(color=f"FF{color}") if color else Side()
+
+                    if border_style is None:
+                        return Side(color=f"FF{color}") if color else Side()
+
+                    return Side(
+                        style=border_style,
+                        color="FF" + (color or "000000"),
+                    )
+
+                cell.border = Border(
+                    top=side("top"),
+                    right=side("right"),
+                    bottom=side("bottom"),
+                    left=side("left"),
+                )
+
             fill = fill_for(style)
 
             if fill is not None:
@@ -2048,6 +2099,39 @@ class Document:
             and vertical_alignment != (effective.vertical_alignment or "bottom")
         ):
             found["vertical_alignment"] = vertical_alignment
+
+        for side_name in ("top", "right", "bottom", "left"):
+            excel_side = getattr(cell.border, side_name)
+            border_style = excel_side.style
+            effective_style = getattr(effective, f"border_{side_name}_style")
+            normalized_style = border_style if border_style in ("thin", "medium") else None
+            normalized_effective = (
+                effective_style
+                if effective_style in ("thin", "medium")
+                else None
+            )
+
+            if normalized_style != normalized_effective:
+                found[f"border_{side_name}_style"] = (
+                    normalized_style or "none"
+                )
+
+            color = excel_side.color
+
+            if color is not None and color.type == "rgb" and isinstance(color.rgb, str):
+                rgb = color.rgb[-6:].upper()
+                effective_color = (
+                    getattr(effective, f"border_{side_name}_color")
+                )
+
+                if (
+                    rgb != effective_color
+                    and (
+                        normalized_style is None
+                        or rgb != (effective_color or "000000")
+                    )
+                ):
+                    found[f"border_{side_name}_color"] = rgb
 
         # from_dict drops anything invalid (e.g. an out-of-range size)
         # instead of raising.

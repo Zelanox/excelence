@@ -30,6 +30,14 @@ class TextStyleSpec {
     this.horizontalAlignment,
     this.verticalAlignment,
     this.numberFormat,
+    this.borderTopStyle,
+    this.borderTopColor,
+    this.borderRightStyle,
+    this.borderRightColor,
+    this.borderBottomStyle,
+    this.borderBottomColor,
+    this.borderLeftStyle,
+    this.borderLeftColor,
   });
 
   static const TextStyleSpec empty = TextStyleSpec();
@@ -49,6 +57,14 @@ class TextStyleSpec {
   static const String fieldHorizontalAlignment = 'horizontal_alignment';
   static const String fieldVerticalAlignment = 'vertical_alignment';
   static const String fieldNumberFormat = 'number_format';
+  static const String fieldBorderTopStyle = 'border_top_style';
+  static const String fieldBorderTopColor = 'border_top_color';
+  static const String fieldBorderRightStyle = 'border_right_style';
+  static const String fieldBorderRightColor = 'border_right_color';
+  static const String fieldBorderBottomStyle = 'border_bottom_style';
+  static const String fieldBorderBottomColor = 'border_bottom_color';
+  static const String fieldBorderLeftStyle = 'border_left_style';
+  static const String fieldBorderLeftColor = 'border_left_color';
 
   static const Set<String> allFields = {
     fieldBold,
@@ -62,6 +78,14 @@ class TextStyleSpec {
     fieldHorizontalAlignment,
     fieldVerticalAlignment,
     fieldNumberFormat,
+    fieldBorderTopStyle,
+    fieldBorderTopColor,
+    fieldBorderRightStyle,
+    fieldBorderRightColor,
+    fieldBorderBottomStyle,
+    fieldBorderBottomColor,
+    fieldBorderLeftStyle,
+    fieldBorderLeftColor,
   };
 
   static const Set<String> fontFields = {
@@ -97,6 +121,15 @@ class TextStyleSpec {
   /// One of general, number, percent, currency, date, or text.
   final String? numberFormat;
 
+  final String? borderTopStyle;
+  final String? borderTopColor;
+  final String? borderRightStyle;
+  final String? borderRightColor;
+  final String? borderBottomStyle;
+  final String? borderBottomColor;
+  final String? borderLeftStyle;
+  final String? borderLeftColor;
+
   bool get isEmpty =>
       bold == null &&
       italic == null &&
@@ -108,7 +141,15 @@ class TextStyleSpec {
       background == null &&
       horizontalAlignment == null &&
       verticalAlignment == null &&
-      numberFormat == null;
+      numberFormat == null &&
+      borderTopStyle == null &&
+      borderTopColor == null &&
+      borderRightStyle == null &&
+      borderRightColor == null &&
+      borderBottomStyle == null &&
+      borderBottomColor == null &&
+      borderLeftStyle == null &&
+      borderLeftColor == null;
 
   /// Tolerant of missing/odd values - never throws on server data.
   factory TextStyleSpec.fromJson(Map<String, dynamic> json) {
@@ -134,6 +175,14 @@ class TextStyleSpec {
       ),
       verticalAlignment: _validVerticalAlignment(json[fieldVerticalAlignment]),
       numberFormat: _validNumberFormat(json[fieldNumberFormat]),
+      borderTopStyle: _validBorderStyle(json[fieldBorderTopStyle]),
+      borderTopColor: _validBorderColor(json[fieldBorderTopColor]),
+      borderRightStyle: _validBorderStyle(json[fieldBorderRightStyle]),
+      borderRightColor: _validBorderColor(json[fieldBorderRightColor]),
+      borderBottomStyle: _validBorderStyle(json[fieldBorderBottomStyle]),
+      borderBottomColor: _validBorderColor(json[fieldBorderBottomColor]),
+      borderLeftStyle: _validBorderStyle(json[fieldBorderLeftStyle]),
+      borderLeftColor: _validBorderColor(json[fieldBorderLeftColor]),
     );
   }
 
@@ -164,6 +213,21 @@ class TextStyleSpec {
         : null;
   }
 
+  static String? _validBorderStyle(Object? value) {
+    return value is String && const {'thin', 'medium', 'none'}.contains(value)
+        ? value
+        : null;
+  }
+
+  static String? _validBorderColor(Object? value) {
+    if (value is! String) {
+      return null;
+    }
+
+    final normalized = value.replaceFirst('#', '').toUpperCase();
+    return RegExp(r'^[0-9A-F]{6}$').hasMatch(normalized) ? normalized : null;
+  }
+
   /// Only the fields that are set - an empty style is `{}`.
   Map<String, dynamic> toJson() {
     return {
@@ -179,6 +243,14 @@ class TextStyleSpec {
         fieldHorizontalAlignment: horizontalAlignment,
       if (verticalAlignment != null) fieldVerticalAlignment: verticalAlignment,
       if (numberFormat != null) fieldNumberFormat: numberFormat,
+      if (borderTopStyle != null) fieldBorderTopStyle: borderTopStyle,
+      if (borderTopColor != null) fieldBorderTopColor: borderTopColor,
+      if (borderRightStyle != null) fieldBorderRightStyle: borderRightStyle,
+      if (borderRightColor != null) fieldBorderRightColor: borderRightColor,
+      if (borderBottomStyle != null) fieldBorderBottomStyle: borderBottomStyle,
+      if (borderBottomColor != null) fieldBorderBottomColor: borderBottomColor,
+      if (borderLeftStyle != null) fieldBorderLeftStyle: borderLeftStyle,
+      if (borderLeftColor != null) fieldBorderLeftColor: borderLeftColor,
     };
   }
 
@@ -196,6 +268,14 @@ class TextStyleSpec {
       horizontalAlignment: horizontalAlignment ?? base.horizontalAlignment,
       verticalAlignment: verticalAlignment ?? base.verticalAlignment,
       numberFormat: numberFormat ?? base.numberFormat,
+      borderTopStyle: borderTopStyle ?? base.borderTopStyle,
+      borderTopColor: borderTopColor ?? base.borderTopColor,
+      borderRightStyle: borderRightStyle ?? base.borderRightStyle,
+      borderRightColor: borderRightColor ?? base.borderRightColor,
+      borderBottomStyle: borderBottomStyle ?? base.borderBottomStyle,
+      borderBottomColor: borderBottomColor ?? base.borderBottomColor,
+      borderLeftStyle: borderLeftStyle ?? base.borderLeftStyle,
+      borderLeftColor: borderLeftColor ?? base.borderLeftColor,
     );
   }
 
@@ -225,6 +305,30 @@ class TextStyleSpec {
       numberFormat: reset.contains(fieldNumberFormat)
           ? null
           : merged.numberFormat,
+      borderTopStyle: reset.contains(fieldBorderTopStyle)
+          ? null
+          : merged.borderTopStyle,
+      borderTopColor: reset.contains(fieldBorderTopColor)
+          ? null
+          : merged.borderTopColor,
+      borderRightStyle: reset.contains(fieldBorderRightStyle)
+          ? null
+          : merged.borderRightStyle,
+      borderRightColor: reset.contains(fieldBorderRightColor)
+          ? null
+          : merged.borderRightColor,
+      borderBottomStyle: reset.contains(fieldBorderBottomStyle)
+          ? null
+          : merged.borderBottomStyle,
+      borderBottomColor: reset.contains(fieldBorderBottomColor)
+          ? null
+          : merged.borderBottomColor,
+      borderLeftStyle: reset.contains(fieldBorderLeftStyle)
+          ? null
+          : merged.borderLeftStyle,
+      borderLeftColor: reset.contains(fieldBorderLeftColor)
+          ? null
+          : merged.borderLeftColor,
     );
   }
 
@@ -241,7 +345,15 @@ class TextStyleSpec {
         other.background == background &&
         other.horizontalAlignment == horizontalAlignment &&
         other.verticalAlignment == verticalAlignment &&
-        other.numberFormat == numberFormat;
+        other.numberFormat == numberFormat &&
+        other.borderTopStyle == borderTopStyle &&
+        other.borderTopColor == borderTopColor &&
+        other.borderRightStyle == borderRightStyle &&
+        other.borderRightColor == borderRightColor &&
+        other.borderBottomStyle == borderBottomStyle &&
+        other.borderBottomColor == borderBottomColor &&
+        other.borderLeftStyle == borderLeftStyle &&
+        other.borderLeftColor == borderLeftColor;
   }
 
   @override
@@ -257,6 +369,14 @@ class TextStyleSpec {
     horizontalAlignment,
     verticalAlignment,
     numberFormat,
+    borderTopStyle,
+    borderTopColor,
+    borderRightStyle,
+    borderRightColor,
+    borderBottomStyle,
+    borderBottomColor,
+    borderLeftStyle,
+    borderLeftColor,
   );
 
   @override

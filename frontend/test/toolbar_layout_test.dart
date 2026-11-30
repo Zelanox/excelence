@@ -59,6 +59,7 @@ const iconTooltips = <String>[
   'Text color',
   'Fill color',
   'Number format',
+  'Borders',
 ];
 
 Future<void> pumpToolbar(
@@ -249,6 +250,7 @@ void main() {
       for (final tip in iconTooltips) find.byTooltip(tip),
       find.byTooltip('Horizontal alignment'),
       find.byTooltip('Vertical alignment'),
+      find.byTooltip('Borders'),
       find.byTooltip('Font...'),
       find.byTooltip('Settings'),
     ];

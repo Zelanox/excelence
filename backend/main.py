@@ -15,6 +15,7 @@ from backend.api.app_state import router as app_state_router
 from backend.api.sessions import router as sessions_router
 from backend.api.collab import router as collab_router
 from backend.api.live import router as live_router
+from backend.api.updates import router as updates_router
 from backend.dependencies import registry, save_scheduler
 from backend.api.models.common import ErrorResponse
 from backend.utils.logger import get_logger
@@ -114,6 +115,7 @@ app.include_router(documents_router)
 app.include_router(spreadsheet_router)
 app.include_router(collab_router)
 app.include_router(live_router)
+app.include_router(updates_router)
 app.include_router(app_state_router)
 app.include_router(sessions_router)
 

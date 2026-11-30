@@ -5,6 +5,30 @@ import '../models/sheet_model.dart';
 /// The most changes the server accepts in one batch.
 const int maxOpsBatchSize = 500;
 
+/// Builds the shared envelope for an operation batch. Sheet-management
+/// operations do not target one sheet and therefore omit [sheetId].
+Map<String, dynamic>? buildOpsBatch({
+  required List<Map<String, dynamic>> ops,
+  required String clientBatchId,
+  int baseRevision = 0,
+  String? sheetId,
+}) {
+  if (ops.isEmpty || ops.length > maxOpsBatchSize) {
+    return null;
+  }
+
+  final batch = <String, dynamic>{
+    'client_batch_id': clientBatchId,
+    'base_revision': baseRevision,
+    'ops': ops,
+  };
+  if (sheetId != null) {
+    batch['sheet_id'] = sheetId;
+  }
+
+  return batch;
+}
+
 /// Makes the `client_batch_id` of each batch. The server remembers them, so
 /// that a batch sent twice (the answer got lost and the client tried again)
 /// is applied only once.
@@ -41,7 +65,8 @@ Map<String, dynamic>? buildSetCellsBatch({
 
   for (final edit in edits) {
     final validRow = edit.row >= 0 && edit.row < sheet.rowIds.length;
-    final validColumn = edit.column >= 0 && edit.column < sheet.columnIds.length;
+    final validColumn =
+        edit.column >= 0 && edit.column < sheet.columnIds.length;
 
     if (!validRow || !validColumn) {
       return null;
@@ -54,12 +79,12 @@ Map<String, dynamic>? buildSetCellsBatch({
     });
   }
 
-  return {
-    'client_batch_id': clientBatchId,
-    'base_revision': baseRevision,
-    'sheet_id': sheet.sheetId,
-    'ops': [
+  return buildOpsBatch(
+    clientBatchId: clientBatchId,
+    baseRevision: baseRevision,
+    sheetId: sheet.sheetId,
+    ops: [
       {'op': 'set_cells', 'cells': cells},
     ],
-  };
+  );
 }

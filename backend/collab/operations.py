@@ -745,8 +745,6 @@ def _apply_sheet_op(controller, op: dict[str, Any]) -> Outcome:
     kind = op["op"]
 
     if kind == "add_sheet":
-        original_name = controller.current_sheet()
-
         if op["name"] in controller.sheets():
             raise OpError(NAME_TAKEN, f"There is already a sheet called {op['name']!r}.", 0)
 
@@ -754,11 +752,6 @@ def _apply_sheet_op(controller, op: dict[str, Any]) -> Outcome:
             raise OpError(APPLY_FAILED, "Could not add the sheet.", 0)
 
         new_id = controller.current_sheet_id()
-
-        # add_sheet opens the new sheet; put the open sheet back, since the
-        # open sheet is shared state older clients rely on.
-        if original_name in controller.sheets() and original_name != op["name"]:
-            controller.set_sheet(original_name)
 
         return Outcome(applied=[{"op": "add_sheet", "name": op["name"], "id": new_id}])
 

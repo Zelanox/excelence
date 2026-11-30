@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:frontend/features/spreadsheet/controllers/spreadsheet_controller.dart';
@@ -17,7 +18,9 @@ import 'support/fake_spreadsheet_service.dart';
 Future<(SpreadsheetController, ViewportController)> _mountGrid(
   WidgetTester tester, {
   int rowCount = 4,
+  int columnCount = 3,
   bool isRtl = false,
+  TargetPlatform platform = TargetPlatform.android,
 }) async {
   tester.view.physicalSize = const Size(800, 600);
   tester.view.devicePixelRatio = 1;
@@ -27,20 +30,21 @@ Future<(SpreadsheetController, ViewportController)> _mountGrid(
   spreadsheet.showSheetForTesting(
     SheetModel(
       name: 'Sheet1',
-      headers: const ['A', 'B', 'C'],
+      headers: List.generate(columnCount, (column) => 'Column $column'),
       isRtl: isRtl,
       allRows: List.generate(
         rowCount,
         (row) => RowModel(
           index: row,
           cells: List.generate(
-            3,
+            columnCount,
             (column) =>
                 CellModel(row: row, column: column, value: '$row:$column'),
           ),
         ),
       ),
       rowIds: List.generate(rowCount, (row) => 'row-$row'),
+      columnIds: List.generate(columnCount, (column) => 'column-$column'),
     ),
   );
   addTearDown(spreadsheet.dispose);
@@ -48,7 +52,7 @@ Future<(SpreadsheetController, ViewportController)> _mountGrid(
 
   await tester.pumpWidget(
     MaterialApp(
-      theme: ThemeData(platform: TargetPlatform.android),
+      theme: ThemeData(platform: platform),
       home: Scaffold(
         body: SpreadsheetGrid(
           spreadsheetController: spreadsheet,
@@ -67,6 +71,55 @@ Finder _cell(int row, int column) => find.byWidgetPredicate(
 );
 
 void main() {
+  testWidgets('mouse drag auto-scrolls the grid at its bottom-right edge', (
+    tester,
+  ) async {
+    final (_, viewport) = await _mountGrid(
+      tester,
+      rowCount: 80,
+      columnCount: 20,
+      platform: TargetPlatform.windows,
+    );
+    final start = tester.getCenter(_cell(0, 0));
+    final gesture = await tester.startGesture(
+      start,
+      kind: PointerDeviceKind.mouse,
+    );
+    await gesture.moveBy(const Offset(0, 30));
+    await tester.pump();
+    await gesture.moveTo(const Offset(784, 590));
+    await tester.pump();
+
+    final rowBeforeAutoScroll = viewport.selection.endRow;
+    final columnBeforeAutoScroll = viewport.selection.endColumn;
+    await tester.pump(const Duration(milliseconds: 400));
+
+    expect(viewport.selection.endRow, greaterThan(rowBeforeAutoScroll));
+    expect(viewport.selection.endColumn, greaterThan(columnBeforeAutoScroll));
+
+    await gesture.up();
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('long-press drag auto-scrolls on touch at the lower edge', (
+    tester,
+  ) async {
+    final (_, viewport) = await _mountGrid(tester, rowCount: 80);
+    final start = tester.getCenter(_cell(0, 0));
+    final gesture = await tester.startGesture(start);
+    await tester.pump(const Duration(milliseconds: 600));
+    await gesture.moveTo(Offset(start.dx, 590));
+    await tester.pump();
+
+    final rowBeforeAutoScroll = viewport.selection.endRow;
+    await tester.pump(const Duration(milliseconds: 400));
+
+    expect(viewport.selection.endRow, greaterThan(rowBeforeAutoScroll));
+
+    await gesture.up();
+    await tester.pumpAndSettle();
+  });
+
   testWidgets('long-press and drag selects a touch range', (tester) async {
     final (_, viewport) = await _mountGrid(tester);
     final start = tester.getCenter(_cell(0, 0));
