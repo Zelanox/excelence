@@ -57,6 +57,9 @@ dependencies:
   cupertino_icons: ^1.0.8
   ffi: ^2.1.4
   record: ^7.2.0
+
+  # Which version of the app is running (compared with the server's update).
+  package_info_plus: ^8.3.0
   whisper_ggml: ^2.10.0
 
 dev_dependencies:

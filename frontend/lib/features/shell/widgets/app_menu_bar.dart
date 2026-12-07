@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 
 import '../../../app/app_text.dart';
+import '../../../core/updates/update_controller.dart';
 import '../../spreadsheet/controllers/spreadsheet_controller.dart';
 import '../dictation_controller.dart';
 import '../file_actions.dart';
+import 'update_dialog.dart';
 
 bool _isTouchLayout(BuildContext context) {
   final platform = Theme.of(context).platform;
@@ -84,6 +86,41 @@ class _PlannedMenu extends StatelessWidget {
   }
 }
 
+/// The Help menu: Check for updates works where the app can update itself;
+/// the rest is planned.
+class _HelpMenu extends StatelessWidget {
+  const _HelpMenu({required this.updates});
+
+  final UpdateController? updates;
+
+  @override
+  Widget build(BuildContext context) {
+    final touchLayout = _isTouchLayout(context);
+    final updates = this.updates;
+
+    return PopupMenuButton<String>(
+      tooltip: '',
+      offset: const Offset(0, 24),
+      onSelected: (_) {
+        if (updates != null) {
+          checkForUpdatesManually(context, updates);
+        }
+      },
+      itemBuilder: (context) => [
+        if (updates != null) ...[
+          PopupMenuItem<String>(
+            value: 'updates',
+            child: Text(appText(context, 'Check for updates...')),
+          ),
+          const PopupMenuDivider(),
+        ],
+        ..._plannedEntries<String>(context, 'Help'),
+      ],
+      child: _menuLabel(context, 'Help', touchLayout: touchLayout),
+    );
+  }
+}
+
 /// The Tools menu: Speech to text works (PCs only); the rest is planned.
 class _ToolsMenu extends StatelessWidget {
   const _ToolsMenu({required this.dictation});
@@ -133,12 +170,17 @@ class AppMenuBar extends StatelessWidget {
     super.key,
     required this.spreadsheetController,
     this.dictation,
+    this.updates,
   });
 
   final SpreadsheetController spreadsheetController;
 
   /// Speech to text. When set and supported, the Tools menu offers it.
   final DictationController? dictation;
+
+  /// Updating the app itself. Null where the app cannot do that (Help then
+  /// has no "Check for updates").
+  final UpdateController? updates;
 
   Future<void> _handleFileAction(BuildContext context, _FileMenuAction action) {
     switch (action) {
@@ -247,7 +289,7 @@ class AppMenuBar extends StatelessWidget {
             else
               const _PlannedMenu('Tools'),
             SizedBox(width: touchLayout ? 8 : 20),
-            const _PlannedMenu('Help'),
+            _HelpMenu(updates: updates),
           ],
         ),
       ),

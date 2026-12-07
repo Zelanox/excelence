@@ -275,3 +275,14 @@ INFO:     Waiting for application startup.
 INFO:     Application startup complete.
 INFO:     Uvicorn running on http://0.0.0.0:8000 (Press CTRL+C to quit)
 INFO:     127.0.0.1:54827 - "GET / HTTP/1.1" 401 Unauthorized
+2026-12-05 20:55:29,646 - INFO - config - Using config file E:\Projects\excelence\backend\utils\config.json
+2026-12-05 20:55:34,294 - INFO - discovery - Answering discovery questions on UDP port 8765
+INFO:     Started server process [6612]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://0.0.0.0:8000 (Press CTRL+C to quit)
+INFO:     127.0.0.1:55069 - "GET / HTTP/1.1" 401 Unauthorized
+INFO:     127.0.0.1:55075 - "GET / HTTP/1.1" 401 Unauthorized
+INFO:     192.168.10.56:55080 - "GET /updates/manifest HTTP/1.1" 401 Unauthorized
+INFO:     192.168.10.56:55081 - "GET /updates/manifest HTTP/1.1" 401 Unauthorized
+INFO:     192.168.10.56:55145 - "GET /updates/manifest HTTP/1.1" 200 OK

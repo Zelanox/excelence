@@ -1151,3 +1151,175 @@ def autostart_status(paths: ServicePaths, winreg_module=None) -> Outcome:
         return Outcome(EXIT_FAILED, f"Could not read the log-on setting: {error}")
 
     return Outcome(EXIT_OK, f"Starting at log-on is on: {value}")
+
+
+# ----------------------------------------------------------------------
+# Start when Windows starts (before anyone signs in)
+# ----------------------------------------------------------------------
+
+BOOT_TASK_NAME = "Excelence Server"
+
+
+def _is_admin() -> bool:
+    try:
+        import ctypes
+
+        return bool(ctypes.windll.shell32.IsUserAnAdmin())  # type: ignore[attr-defined]
+    except Exception:
+        return False
+
+
+def _run_schtasks(arguments: list[str]) -> tuple[int, str]:
+    import subprocess
+
+    flags = 0x08000000 if os.name == "nt" else 0  # CREATE_NO_WINDOW
+
+    try:
+        result = subprocess.run(
+            ["schtasks", *arguments],
+            capture_output=True,
+            text=True,
+            timeout=30,
+            creationflags=flags,
+        )
+    except (OSError, subprocess.SubprocessError) as error:
+        return 1, str(error)
+
+    return result.returncode, ((result.stdout or "") + (result.stderr or "")).strip()
+
+
+def boot_task_xml(paths: ServicePaths, frozen: bool | None = None, executable: str | None = None) -> str:
+    """The scheduled task that runs the server at boot.
+
+    It runs ``run`` (the server itself) as the SYSTEM account, with no time
+    limit (the default of 72 hours would end the server), not stopped on
+    battery, and restarted up to 3 times if it fails. A 30 second delay lets
+    the network come up first.
+    """
+    from xml.sax.saxutils import escape
+
+    is_frozen = bool(getattr(sys, "frozen", False)) if frozen is None else frozen
+    exe = sys.executable if executable is None else executable
+
+    if is_frozen:
+        command, arguments = exe, "run"
+    else:
+        command, arguments = exe, f'"{paths.root / "server_entry.py"}" run'
+
+    return (
+        '<?xml version="1.0" encoding="UTF-16"?>\n'
+        '<Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">\n'
+        "  <RegistrationInfo><Description>Starts the Excelence server when Windows starts.</Description></RegistrationInfo>\n"
+        "  <Triggers><BootTrigger><Enabled>true</Enabled><Delay>PT30S</Delay></BootTrigger></Triggers>\n"
+        '  <Principals><Principal id="Author"><UserId>S-1-5-18</UserId><RunLevel>HighestAvailable</RunLevel></Principal></Principals>\n'
+        "  <Settings>\n"
+        "    <MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>\n"
+        "    <DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>\n"
+        "    <StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>\n"
+        "    <StartWhenAvailable>true</StartWhenAvailable>\n"
+        "    <ExecutionTimeLimit>PT0S</ExecutionTimeLimit>\n"
+        "    <RestartOnFailure><Interval>PT1M</Interval><Count>3</Count></RestartOnFailure>\n"
+        "    <Enabled>true</Enabled>\n"
+        "  </Settings>\n"
+        '  <Actions Context="Author"><Exec>'
+        f"<Command>{escape(str(command))}</Command>"
+        f"<Arguments>{escape(arguments)}</Arguments>"
+        f"<WorkingDirectory>{escape(str(paths.root))}</WorkingDirectory>"
+        "</Exec></Actions>\n"
+        "</Task>\n"
+    )
+
+
+_NOT_WINDOWS_BOOT = "Starting at boot is only available on Windows."
+_NEEDS_ADMIN = (
+    "This needs administrator rights. Open PowerShell with \"Run as administrator\" "
+    "and run the same command again."
+)
+
+
+def autostart_boot_enable(
+    paths: ServicePaths,
+    run: Callable[[list[str]], tuple[int, str]] | None = None,
+    admin: bool | None = None,
+    windows: bool | None = None,
+    xml: str | None = None,
+) -> Outcome:
+    if not (os.name == "nt" if windows is None else windows):
+        return Outcome(EXIT_USAGE, _NOT_WINDOWS_BOOT)
+
+    if not (_is_admin() if admin is None else admin):
+        return Outcome(EXIT_FAILED, _NEEDS_ADMIN)
+
+    runner = run or _run_schtasks
+    definition = xml or boot_task_xml(paths)
+
+    import tempfile
+
+    handle = tempfile.NamedTemporaryFile("w", suffix=".xml", delete=False, encoding="utf-16")
+
+    try:
+        with handle:
+            handle.write(definition)
+
+        code, output = runner(["/Create", "/TN", BOOT_TASK_NAME, "/XML", handle.name, "/F"])
+    finally:
+        try:
+            Path(handle.name).unlink()
+        except OSError:
+            pass
+
+    if code != 0:
+        return Outcome(EXIT_FAILED, f"Could not turn on starting at boot: {output or 'schtasks failed'}")
+
+    message = (
+        "The server will start when Windows starts, before anyone signs in "
+        f'(task "{BOOT_TASK_NAME}", running as the SYSTEM account).\n'
+        f"Settings are read from {paths.env_file}."
+    )
+
+    if not paths.env_file.exists():
+        message += "\nWarning: that settings file does not exist yet, and the server will not start without an access token. Run: excelence-server setup"
+
+    return Outcome(EXIT_OK, message)
+
+
+def autostart_boot_disable(
+    paths: ServicePaths,
+    run: Callable[[list[str]], tuple[int, str]] | None = None,
+    admin: bool | None = None,
+    windows: bool | None = None,
+) -> Outcome:
+    if not (os.name == "nt" if windows is None else windows):
+        return Outcome(EXIT_USAGE, _NOT_WINDOWS_BOOT)
+
+    runner = run or _run_schtasks
+    code, _ = runner(["/Query", "/TN", BOOT_TASK_NAME])
+
+    if code != 0:
+        return Outcome(EXIT_OK, "Starting at boot was already off.")
+
+    if not (_is_admin() if admin is None else admin):
+        return Outcome(EXIT_FAILED, _NEEDS_ADMIN)
+
+    code, output = runner(["/Delete", "/TN", BOOT_TASK_NAME, "/F"])
+
+    if code != 0:
+        return Outcome(EXIT_FAILED, f"Could not turn off starting at boot: {output or 'schtasks failed'}")
+
+    return Outcome(EXIT_OK, "The server will no longer start when Windows starts.")
+
+
+def autostart_boot_status(
+    paths: ServicePaths,
+    run: Callable[[list[str]], tuple[int, str]] | None = None,
+    windows: bool | None = None,
+) -> Outcome:
+    if not (os.name == "nt" if windows is None else windows):
+        return Outcome(EXIT_USAGE, _NOT_WINDOWS_BOOT)
+
+    code, _ = (run or _run_schtasks)(["/Query", "/TN", BOOT_TASK_NAME])
+
+    if code == 0:
+        return Outcome(EXIT_OK, f'Starting at boot is on (task "{BOOT_TASK_NAME}").')
+
+    return Outcome(EXIT_NOT_RUNNING, "Starting at boot is off (or this account cannot see the task).")

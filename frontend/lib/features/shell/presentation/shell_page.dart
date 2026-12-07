@@ -11,6 +11,10 @@ import '../../../core/live/live_channel.dart';
 import '../../../core/live/live_coordinator.dart';
 import '../../../core/preferences/app_preferences.dart';
 import '../../../core/speech/speech_service_factory.dart';
+import '../../../core/updates/app_version.dart';
+import '../../../core/updates/update_checker.dart';
+import '../../../core/updates/update_controller.dart';
+import '../../../core/updates/update_platform.dart';
 import '../../spreadsheet/controllers/spreadsheet_controller.dart';
 import '../../spreadsheet/controllers/viewport_controller.dart';
 import '../../spreadsheet/services/spreadsheet_service.dart';
@@ -20,6 +24,7 @@ import '../widgets/app_menu_bar.dart';
 import '../widgets/workspace.dart';
 import '../widgets/status_bar.dart';
 import '../widgets/toolbar.dart';
+import '../widgets/update_dialog.dart';
 import '../widgets/search_bar.dart';
 import '../widgets/sheet_tabs.dart';
 
@@ -50,6 +55,9 @@ class ShellPage extends StatefulWidget {
 class _ShellPageState extends State<ShellPage> with WidgetsBindingObserver {
   late final SpreadsheetController spreadsheetController;
   late final ViewportController viewportController;
+
+  /// Updating the app itself (Windows only so far); null elsewhere.
+  UpdateController? updates;
 
   /// Speech to text (PC only; see DictationController).
   late final DictationController dictation;
@@ -131,6 +139,66 @@ class _ShellPageState extends State<ShellPage> with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
 
     _loadInitialDocument();
+    _setUpUpdates(api);
+  }
+
+  void _setUpUpdates(ApiClient api) {
+    if (!updateInstallSupported || currentUpdatePlatform() != 'windows') {
+      return;
+    }
+
+    updates = UpdateController(
+      readInstalled: InstalledVersion.read,
+      check: (build) => UpdateChecker(
+        api: api,
+        platform: 'windows',
+        currentBuild: build,
+      ).check(),
+      download: (offer, cancel, onProgress) => downloadUpdatePackage(
+        api: api,
+        offer: offer,
+        cancel: cancel,
+        onProgress: onProgress,
+      ),
+      prepareInstall: _saveBeforeUpdate,
+      install: startInstall,
+      quit: quitApp,
+    );
+
+    WidgetsBinding.instance.addPostFrameCallback((_) => _quietUpdateCheck());
+  }
+
+  /// The person's work is saved before the app closes for an update. If it
+  /// cannot be saved, the update is not installed.
+  Future<String?> _saveBeforeUpdate() async {
+    try {
+      if (spreadsheetController.hasDocument &&
+          spreadsheetController.hasUnsavedChanges) {
+        await spreadsheetController.saveDocument();
+      }
+
+      return null;
+    } catch (error) {
+      debugPrint('[Updates] could not save before updating: $error');
+      return 'Your changes could not be saved, so the update was not installed. Save your work and try again.';
+    }
+  }
+
+  /// Once after start-up, without any message unless there is an update.
+  Future<void> _quietUpdateCheck() async {
+    final controller = updates;
+
+    if (controller == null) {
+      return;
+    }
+
+    await controller.checkNow(quiet: true);
+
+    if (!mounted || controller.state != UpdateState.available) {
+      return;
+    }
+
+    await showUpdateDialog(context, controller);
   }
 
   Future<void> _loadSpeechLanguage() async {
@@ -233,6 +301,7 @@ class _ShellPageState extends State<ShellPage> with WidgetsBindingObserver {
     dictation.dispose();
     viewportController.dispose();
     startup.dispose();
+    updates?.dispose();
     super.dispose();
   }
 
@@ -326,6 +395,7 @@ class _ShellPageState extends State<ShellPage> with WidgetsBindingObserver {
                     AppMenuBar(
                       spreadsheetController: spreadsheetController,
                       dictation: dictation,
+                      updates: updates,
                     ),
                     Toolbar(
                       spreadsheetController: spreadsheetController,

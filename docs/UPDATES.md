@@ -29,3 +29,18 @@ Shows the version, build and file the apps are offered for each platform.
 ## Checking it from another machine
 
 With the access token: `GET http://<server>:8000/updates/manifest` returns the manifest. The app side (check, offer, download, install) is phase 2.
+
+## What goes in the Windows package
+
+Zip the **contents** of `frontend\build\windows\x64\runner\Release` (so `frontend.exe` and `data\` are at the top of the zip; one wrapping folder is also accepted). Build it with the version and build number you will publish (`version: 1.2.0+7` in `pubspec.yaml`, or `flutter build windows --build-name 1.2.0 --build-number 7`). The app compares its own build number with the published one.
+
+```
+Compress-Archive -Path frontend\build\windows\x64\runner\Release\* -DestinationPath excelence-windows.zip -Force
+excelence-server publish-update --version 1.2.0 --build 7 --notes "What changed" --windows excelence-windows.zip
+```
+
+## What the person sees
+
+At start the app checks quietly; Help > Check for updates always answers. Update now downloads, saves unsaved work, closes, replaces the app folder and starts the new version. The old folder stays beside it as `<folder>.old` (and `<folder>.update.log` says what happened) until the next update.
+
+The app folder must be one the person can write to (for example an unzipped Release folder on E:\), not Program Files.

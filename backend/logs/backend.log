@@ -19646,3 +19646,5 @@ RuntimeError: boom
 2026-12-05 20:28:51,181 - INFO - document - Opened document t.xlsx
 2026-12-05 20:51:35,649 - INFO - config - Using config file E:\Projects\excelence\backend\utils\config.json
 2026-12-05 20:51:41,699 - INFO - discovery - Answering discovery questions on UDP port 8765
+2026-12-05 20:55:29,646 - INFO - config - Using config file E:\Projects\excelence\backend\utils\config.json
+2026-12-05 20:55:34,294 - INFO - discovery - Answering discovery questions on UDP port 8765

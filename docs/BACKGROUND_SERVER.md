@@ -24,6 +24,7 @@ During development use `python server_entry.py <command>`; the packaged program 
 | `status` | running or not, PID, how long, addresses (exit code 0 / 1) |
 | `logs [--lines N]` | the end of the server log (default 40 lines) |
 | `autostart on` / `off` / `status` | start in the background when you log in to Windows |
+| `autostart on --at-boot` / `off --at-boot` | start when Windows starts, before anyone signs in (administrator PowerShell) |
 | `setup` | ask for the access token and port, save them, and print the address and token to type into the app. **Run this first.** |
 | `config` | create `excelence.env` with every option commented out |
 | `config show` | show the settings, the access token and the address for the app |
@@ -66,10 +67,26 @@ When packaged these are next to `excelence-server.exe`; in development `excelenc
 
 `excelence-server autostart on` adds a per-user entry (no administrator rights needed) that runs `start` when you log in. `autostart off` removes it. The server then reads `excelence.env`, so put the host, port and token there.
 
+## Start when Windows starts (before anyone signs in)
+
+Run these in PowerShell opened with **Run as administrator**:
+
+```
+excelence-server autostart on --at-boot
+excelence-server autostart status
+excelence-server autostart off --at-boot
+```
+
+`on --at-boot` creates a Windows scheduled task named "Excelence Server" (visible in Task Scheduler, not in Task Manager's Startup apps). It starts the server 30 seconds after Windows starts, with no time limit, restarts it up to 3 times if it fails, and runs it as the SYSTEM account, so it works even when nobody is signed in. Turning it on again replaces the task. The server reads `excelence.env` as before, so run `setup` first; without an access token it will not start.
+
+You can have both the log-on entry and the boot task: when you sign in later, the log-on `start` finds the server already running and does nothing.
+
+Notes: because the server runs as SYSTEM, `stop` ends it gracefully (open documents are saved), but `status`/force-stop from a normal PowerShell may not be able to see or kill the process; use an administrator PowerShell if `stop` reports a problem. The documents folder and `excelence.env` must be readable and writable by SYSTEM (a normal folder on the PC is).
+
 ## Limits (be aware)
 
 * It runs as **you**: logging out of Windows ends it (it comes back at the next log-on if autostart is on). Restarting or putting the PC to sleep stops it too.
-* For a server that must run with nobody logged in, a Windows service would be needed. Not built.
+* For a server that runs with nobody logged in, use `autostart on --at-boot` (above). A real Windows service is not built.
 * Two `start` commands within the first seconds (before the server has written its PID file) can briefly launch two processes; the second one fails with "port in use" and exits.
 * The Windows-specific parts (detaching from the console, the log-on entry, ending a process by force) are written from the documentation and have not been run on Windows yet.
 
@@ -82,6 +99,7 @@ When packaged these are next to `excelence-server.exe`; in development `excelenc
 5. `status` again: not running (exit code 1).
 6. `start`, then `start` again: the second says it is already running.
 7. `autostart on`, log out and in: the server is running; `autostart off` afterwards.
+8. Boot task (administrator PowerShell): `autostart on --at-boot`; the task appears in Task Scheduler. Restart the PC and do NOT sign in: from another device the app connects. `autostart status` shows both kinds. `autostart off --at-boot` removes it.
 
 ## Letting devices find the server
 

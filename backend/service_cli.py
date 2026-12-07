@@ -7,7 +7,7 @@
     excelence-server restart
     excelence-server status        exit code 0 when running, 1 when not
     excelence-server logs [--lines N]
-    excelence-server autostart on | off | status
+    excelence-server autostart on | off | status [--at-boot]
     excelence-server setup         set the access token and port (start here)
     excelence-server discover      look for servers on the network (tests "Find server")
     excelence-server publish-update --version 1.2.0 --build 7 [--notes TEXT]
@@ -41,6 +41,9 @@ Usage: excelence-server [command]
   logs [--lines N]    show the end of the server log (default 40 lines)
   autostart on|off|status
                       start the server when you log in to Windows
+  autostart on|off --at-boot
+                      start it when Windows starts, before anyone signs in
+                      (needs an administrator PowerShell)
   discover            look for servers on the network the way the app's Find server does
   publish-update      publish a new client for the apps to install (see docs/UPDATES.md)
   update-status       show which update the apps are offered
@@ -190,17 +193,29 @@ def main(
 
     if command == "autostart":
         choice = rest[0].lower() if rest else ""
+        flags = [item.lower() for item in rest[1:]]
+        at_boot = flags == ["--at-boot"]
+
+        if choice in ("on", "off", "status") and (flags and not at_boot):
+            choice = ""
 
         if choice == "on":
-            return _emit(control.autostart_enable(where))
+            return _emit(control.autostart_boot_enable(where) if at_boot else control.autostart_enable(where))
 
         if choice == "off":
-            return _emit(control.autostart_disable(where))
+            return _emit(control.autostart_boot_disable(where) if at_boot else control.autostart_disable(where))
 
-        if choice == "status":
-            return _emit(control.autostart_status(where))
+        if choice == "status" and not at_boot:
+            logon = control.autostart_status(where)
+            boot = control.autostart_boot_status(where)
+            if logon.code == control.EXIT_USAGE and boot.code == control.EXIT_USAGE:
+                return _emit(logon)
 
-        print("Usage: excelence-server autostart on|off|status", file=sys.stderr)
+            on = control.EXIT_OK in (logon.code, boot.code)
+            return _emit(control.Outcome(control.EXIT_OK if on else control.EXIT_NOT_RUNNING,
+                                         f"{logon.message}\n{boot.message}"))
+
+        print("Usage: excelence-server autostart on|off [--at-boot]  or  autostart status", file=sys.stderr)
         return control.EXIT_USAGE
 
     if command == "discover":

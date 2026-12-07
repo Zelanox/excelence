@@ -214,3 +214,43 @@ Every top menu (File, Edit, View, Insert, Data, Tools, Help) opens. Items whose 
 **Not in phase 1 (by design).** Resumable downloads, package signing, publishing at the same moment from two windows (do one at a time), updating the server itself.
 
 **Impact analysis.** New files and two new routes only. Existing routes, settings and the collaboration layer are untouched; the only edits to existing code are registering the router, one new `config set` name (`updates`), and two new commands in the command-line tool.
+
+### H2. Phase 2 in detail (app side) - split into 2a, 2b, 2c
+
+**2a - core (built, no screens yet).** `lib/core/updates/`: reading the offer, deciding newer/required, checking, downloading and verifying.
+- The offer comes only from `/updates/manifest` and is fully validated (version, build, file name, size, SHA-256, minimum build). A damaged manifest is "could not check", never half-used.
+- Newer means `offer.build > app build`; equal or lower is never offered. Required means `app build < minimum_build`.
+- A check never throws. Results: available, up to date, nothing offered (404, or no entry for this device, or an unsupported device), or failed with one friendly sentence (401: token; 503: damaged on server; no connection or timeout after 10 s: connection message).
+- A download goes to `<name>.part` and gets its real name only after its size and SHA-256 match. Cancel, a dropped connection, a wrong size, a wrong hash, a server error or a full disk all delete the partial file and return one friendly sentence. An earlier `.part` or copy is replaced. Nothing is held in memory.
+- Acceptance: a newer build is offered and an equal/older one is not; a tampered, short or too-long file is refused with nothing left in the folder; cancel leaves nothing; server answers never show raw errors.
+
+**2b - screens (built, needs your test).** `lib/core/updates/update_controller.dart` (the states and steps) and `lib/features/shell/widgets/update_dialog.dart` (one dialog that follows the state). A quiet check once after the app starts: nothing is shown unless there is an update. Help > Check for updates... always reports (checking, up to date, update available, or the problem).
+- Optional update: shows the version, what changed, **Later** and **Update now**. Required update (app build below `minimum_build`): title "Update required", **Quit** instead of Later, and Back/Escape do not close it.
+- Update now: download with progress and **Cancel** (Cancel returns to the offer, the partial file is deleted); then the app saves unsaved work (if it cannot, the update is NOT installed and the message says so); then the updater is started and the app closes.
+- A problem at any step shows its message with **Try again** and **Close** (or **Quit** when required); the app stays open and nothing is half-installed.
+- Only Windows can update itself so far; elsewhere Help has no "Check for updates" and no check runs.
+
+**2c - Windows install (built, needs your test on Windows).** `lib/core/updates/windows_installer.dart`. The app starts a hidden PowerShell script and closes. The script waits for the app to exit (up to 60 s), unpacks the zip next to the app (`<folder>.new`), checks the exe is in it (one wrapping folder is allowed), moves the app folder to `<folder>.old`, moves the new one in, deletes the zip and starts the new app. If anything fails it moves `<folder>.old` back and starts the old app, so the person always has an app. `<folder>.old` is kept until the next update; what happened is written to `<folder>.update.log` beside the app folder. Requires the app folder's parent to be writable (an unzipped Release folder on E:\ is fine; Program Files is not). If it is not writable the app says so and shows where the download is.
+- Acceptance (by hand): (1) publish a higher build; the running older app offers it at start; (2) Update now: progress, the app closes and the new version opens, with the same server and token; (3) the `.old` folder and a log exist; (4) unsaved work is saved first; (5) publishing a zip with no exe: the old app comes back and the log says why; (6) a required update cannot be skipped; (7) Cancel mid-download leaves no file in `%TEMP%\excelence_update`.
+- Not built: Android install (phase 3), showing "the last update failed" at the next start (the log has it).
+
+**First install.** The version you are running now has no updater. Build and unzip a version that contains it once by hand; from then on updates arrive from the server.
+
+**Impact analysis.** 2a adds new files, one dependency (`package_info_plus`), one endpoint constant, and one new method on `ApiClient` (`streamGet`). 2b/2c add the Help menu item, a quiet check at start (Windows only), new Arabic labels and the new files listed above; on every other platform nothing changes.
+
+## I. The server starts with the PC
+
+**Log-on start (built earlier).** `excelence-server autostart on | off | status` adds one per-user Run entry (shown in Task Manager > Startup apps; no administrator rights). It starts the server when this Windows user signs in.
+
+**Boot start (built; needs your test on Windows).** `excelence-server autostart on --at-boot` / `off --at-boot`, in an administrator PowerShell, manages a scheduled task "Excelence Server":
+- Trigger: Windows start, 30 s delay. Runs `run` (the server) as SYSTEM, no time limit (the default 72 h would end it), not stopped on battery, restarted up to 3 times on failure, never two copies.
+- `on` twice replaces the task. `off` when it is off is not an error and needs no administrator rights. Without administrator rights `on` and `off` change nothing and say how to retry.
+- `on` warns when `excelence.env` does not exist yet (the server will not start without an access token).
+- `status` reports both kinds. Anything but Windows: a clear "only available on Windows".
+- Both kinds can be on: the later log-on `start` finds the server running and does nothing.
+
+**Acceptance (by hand, on the server PC).** (1) `on --at-boot` in an administrator PowerShell succeeds; the task is in Task Scheduler. (2) Restart without signing in: the app connects within about a minute. (3) `status` shows both kinds correctly. (4) `off --at-boot` removes it; a restart leaves the server down. (5) Without administrator rights, `on --at-boot` changes nothing and says to use an administrator PowerShell. (6) After 3+ days up, the server is still running (no 72 h stop).
+
+**Risk.** The scheduled-task definition could not be run on Windows in development, only its logic with a fake Task Scheduler. If the real task does not start the server, send the output of `schtasks /Query /TN "Excelence Server" /V /FO LIST` and `logs\backend.log`.
+
+**Not built.** A real Windows service; showing the task in Task Manager's Startup apps (Windows does not list scheduled tasks there).

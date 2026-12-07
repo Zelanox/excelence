@@ -168,6 +168,25 @@ class ApiClient {
     );
   }
 
+  /// Sends a GET and hands the answer to [handle] while its body is still
+  /// arriving, so a large file is never held in memory. The connection is
+  /// closed when [handle] finishes, however it finishes.
+  Future<void> streamGet(
+    String endpoint,
+    Future<void> Function(http.StreamedResponse response) handle,
+  ) async {
+    final client = http.Client();
+
+    try {
+      final request = http.Request('GET', Uri.parse('$_root$endpoint'))
+        ..headers.addAll(_headers());
+
+      await handle(await client.send(request));
+    } finally {
+      client.close();
+    }
+  }
+
   /// Uploads raw file bytes as multipart/form-data under the field name
   /// "file" - matching the backend's `UploadFile = File(...)` parameter
   /// name in POST /documents/upload. Separate from post() because a
