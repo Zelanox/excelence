@@ -26,8 +26,8 @@ class DictationController extends ChangeNotifier {
     required this.spreadsheetController,
     required this.viewportController,
     this.stopGrace = const Duration(milliseconds: 1500),
-    String? localeId,
-  }) : _localeId = localeId;
+    this._localeId,
+  });
 
   final SpeechService speech;
   final SpreadsheetController spreadsheetController;

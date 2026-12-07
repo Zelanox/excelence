@@ -143,7 +143,7 @@ void main() {
     test('without a token nothing is sent', () async {
       var sent = false;
 
-      final found = await search(const [], withToken: '', onSend: (_, __, ___) => sent = true);
+      final found = await search(const [], withToken: '', onSend: (_, _, _) => sent = true);
 
       expect(found, isEmpty);
       expect(sent, isFalse);

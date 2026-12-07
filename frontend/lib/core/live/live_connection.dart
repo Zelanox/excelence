@@ -66,11 +66,10 @@ class LiveConnection {
   LiveConnection({
     required this.addressFor,
     required this.sinceProvider,
-    required ChannelFactory connect,
+    required this._connect,
     this.pingInterval = const Duration(seconds: 30),
     Future<void> Function(Duration) delay = _realDelay,
-  })  : _connect = connect,
-        _delay = delay;
+  })  : _delay = delay;
 
   /// The address to connect to, given the revision to catch up from.
   final Uri Function(int since) addressFor;

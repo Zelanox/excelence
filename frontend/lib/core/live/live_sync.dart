@@ -27,13 +27,12 @@ Future<void> _realDelay(Duration duration) => Future<void>.delayed(duration);
 ///   a message arriving during a reload causes one more after it.
 class LiveSync {
   LiveSync({
-    required Future<void> Function() reload,
+    required this._reload,
     this.debounce = const Duration(milliseconds: 150),
     Future<void> Function(Duration) delay = _realDelay,
     this.onReloadFailed,
     this.applyBatch,
-  })  : _reload = reload,
-        _delay = delay;
+  })  : _delay = delay;
 
   final Future<void> Function() _reload;
   final Future<void> Function(Duration) _delay;

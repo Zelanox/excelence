@@ -6,7 +6,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/core/live/live_channel.dart';
 import 'package:frontend/core/live/live_connection.dart';
 import 'package:frontend/core/live/live_coordinator.dart';
-import 'package:frontend/core/live/live_messages.dart';
 
 class FakeChannel implements LiveChannel {
   FakeChannel(this.address);

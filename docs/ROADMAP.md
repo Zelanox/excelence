@@ -21,10 +21,16 @@ Per-side thin/medium/none borders and colors are implemented in the style model,
 
 ## After mobile UX, in order
 1. **UI round C1 - alignment and manual row height**, **C2 number format**, and local **C3 borders** delivered; wrap and auto-fit remain deferred. Border-operation broadcast remains in phase 5b-6, and the 100k-cell performance check is still open. Requirements: `docs/UI_REQUIREMENTS.md`.
+<<<<<<< HEAD
 2. **Boot-time autostart** (`autostart on --at-boot`) is written and tested with a fake Task Scheduler, but NOT yet run on Windows; check it with the list in `docs/BACKGROUND_SERVER.md` (step 8) and requirements section I.
 3. Phase 5b-5: stable-ID live ops are now used for row/column insert, delete and rename, column widths, and sheet add/delete/rename. Incoming structural batches still refresh the sheet from the server; row-height and add-row-with-value still use legacy requests. Next: apply structural batches directly and move active-sheet selection per person instead of sharing it.
 4. Phase 5b-6: send and apply formatting ops in the app.
 5. Ops record the values they replaced (needed before per-user undo).
+=======
+2. Phase 5b-5: stable-ID live ops are now used for row/column insert, delete and rename, column widths, and sheet add/delete/rename. Incoming structural batches still refresh the sheet from the server; row-height and add-row-with-value still use legacy requests. Next: apply structural batches directly and move active-sheet selection per person instead of sharing it.
+3. Phase 5b-6: send and apply formatting ops in the app.
+4. Ops record the values they replaced (needed before per-user undo).
+>>>>>>> e0c74bbe388b003fe2365d68c7e3f1f546695bac
 
 ## Open decisions
 - ~~A Server address field in Settings~~ - decided and built (see docs/UI_REQUIREMENTS.md, section E): address and token are entered in the app, kept on the device, no localhost default; server defaults to 0.0.0.0 and refuses to start without a token.

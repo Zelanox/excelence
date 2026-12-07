@@ -37,10 +37,9 @@ typedef LiveCoordinatorFactory =
 class SpreadsheetController extends ChangeNotifier {
   SpreadsheetController(
     this._service, {
-    AppPreferences preferences = const AppPreferences(),
+    this._preferences = const AppPreferences(),
     LiveCoordinatorFactory? liveFactory,
-  }) : _preferences = preferences,
-       _liveFactory = liveFactory {
+  }) : _liveFactory = liveFactory {
     // Live collaboration needs to know the log revision of every response
     // that carries grid data, and when this client has a change on its way.
     _service.trackLive(
