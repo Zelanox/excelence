@@ -169,4 +169,71 @@ void main() {
     expect(seen, hasLength(1000));
     expect(seen.every((id) => id.isNotEmpty && id.length <= 64), isTrue);
   });
+
+  test('builds formatting patches with stable row and column IDs', () {
+    final ops = buildSetCellStyleOps(
+      sheet: sheet(),
+      patches: [
+        (
+          startRow: 1,
+          startColumn: 0,
+          endRow: 0,
+          endColumn: 1,
+          style: const {'bold': true, 'border_top_style': 'thin'},
+          reset: const ['italic'],
+        ),
+      ],
+    );
+
+    expect(ops, [
+      {
+        'op': 'set_cell_style',
+        'ranges': [
+          {
+            'start_row': 'r1',
+            'end_row': 'r2',
+            'start_column': 'c1',
+            'end_column': 'c2',
+          },
+        ],
+        'style': const {'bold': true, 'border_top_style': 'thin'},
+        'reset': const ['italic'],
+      },
+    ]);
+  });
+
+  test('refuses formatting patches outside the stable-ID sheet', () {
+    expect(
+      buildSetCellStyleOps(
+        sheet: sheet(sheetId: ''),
+        patches: [
+          (
+            startRow: 0,
+            startColumn: 0,
+            endRow: 0,
+            endColumn: 0,
+            style: const {'bold': true},
+            reset: const <String>[],
+          ),
+        ],
+      ),
+      isNull,
+    );
+    expect(
+      buildSetCellStyleOps(
+        sheet: sheet(),
+        patches: [
+          (
+            startRow: 0,
+            startColumn: 0,
+            endRow: 2,
+            endColumn: 0,
+            style: const {'bold': true},
+            reset: const <String>[],
+          ),
+        ],
+      ),
+      isNull,
+    );
+  });
 }

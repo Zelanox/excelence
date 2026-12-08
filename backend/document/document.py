@@ -967,6 +967,21 @@ class Document:
         self.search(self.search_text)
         return True
 
+    def move_column(self, name: str, before: str | None) -> bool:
+        if self.workbook is None:
+            return False
+
+        history_entry = self._capture_history()
+        if not self.spreadsheet.move_column(name, before):
+            return False
+
+        self._commit_history(history_entry)
+        self._sync_from_active_sheet()
+        self._sync_active_sheet()
+        self.modified = True
+        self.search(self.search_text)
+        return True
+
     def set_column_width(self, name: str, width: float) -> bool:
         """
         Set a column's display width on the active document.

@@ -9,6 +9,7 @@ from backend.commands.spreadsheet.delete_row import DeleteRowCommand
 from backend.commands.spreadsheet.insert_column import InsertColumnCommand
 from backend.commands.spreadsheet.delete_column import DeleteColumnCommand
 from backend.commands.spreadsheet.rename_column import RenameColumnCommand
+from backend.commands.spreadsheet.move_column import MoveColumnCommand
 from backend.commands.spreadsheet.set_column_width import SetColumnWidthCommand
 from backend.commands.spreadsheet.set_row_height import SetRowHeightCommand
 from backend.commands.spreadsheet.set_rtl import SetRtlCommand
@@ -112,6 +113,9 @@ class SpreadsheetService:
         )
 
         return self._execute(command)
+
+    def move_column(self, name: str, before: str | None) -> bool:
+        return self._execute(MoveColumnCommand(self.document, name, before))
 
     def set_column_width(self, name: str, width: float) -> bool:
         command = SetColumnWidthCommand(

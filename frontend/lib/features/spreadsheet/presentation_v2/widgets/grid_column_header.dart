@@ -15,9 +15,8 @@ import '../column_naming.dart';
 /// placeholder letter (A, B, C...) via columnLetterName.
 ///
 /// A single tap toggles this column's sort - unsorted -> ascending ->
-/// descending -> unsorted again on the third click, matching standard
-/// spreadsheet header-click behavior - and shows a small arrow when this
-/// column is the active sort. Right-clicking (or double-tapping) shows/
+/// descending -> removed - and shows its priority and direction. New columns
+/// are appended as lower-priority sort keys. Right-clicking (or double-tapping) shows/
 /// starts a small rename/delete interaction. Rename swaps the header
 /// into an inline TextField, committed on Enter/blur and cancelled on
 /// Escape - the same edit-in-place-then-commit shape GridCell uses for
@@ -273,6 +272,31 @@ class _GridColumnHeaderState extends State<GridColumnHeader> {
     }
   }
 
+  Future<void> _moveColumn(int from, int to) async {
+    final sheet = widget.spreadsheetController.spreadsheet?.activeSheet;
+    if (sheet == null) return;
+    final count = sheet.headers.length;
+    final sourceIndex = sheet.isRtl ? count - 1 - from : from;
+    final targetIndex = sheet.isRtl ? count - 1 - to : to;
+
+    try {
+      await widget.spreadsheetController.moveColumn(
+        fromIndex: sourceIndex,
+        toIndex: targetIndex,
+      );
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              '${appText(context, 'Failed to reorder columns: ')}$error',
+            ),
+          ),
+        );
+      }
+    }
+  }
+
   Future<void> _showContextMenu(BuildContext context, Offset position) async {
     final overlay = Overlay.of(context).context.findRenderObject() as RenderBox;
 
@@ -323,75 +347,113 @@ class _GridColumnHeaderState extends State<GridColumnHeader> {
   @override
   Widget build(BuildContext context) {
     final name = _currentName;
-    final isSortedColumn =
-        name != null && widget.spreadsheetController.sortedColumn == name;
-    final sortAscending = widget.spreadsheetController.sortAscending;
+    final sheet = widget.spreadsheetController.spreadsheet?.activeSheet;
+    final dragIndex = sheet?.isRtl == true
+        ? sheet!.headers.length - 1 - widget.columnIndex
+        : widget.columnIndex;
+    final sortPriority = name == null
+        ? null
+        : widget.spreadsheetController.sortPriorityFor(name);
+    final sortAscending = name == null
+        ? true
+        : widget.spreadsheetController.sortDirectionFor(name) ?? true;
+
+    final header = GestureDetector(
+      onSecondaryTapDown: (details) =>
+          _showContextMenu(context, details.globalPosition),
+      onLongPressStart: (details) =>
+          _showContextMenu(context, details.globalPosition),
+      onDoubleTap: _startRenaming,
+      onTap: _isRenaming || widget.spreadsheetController.isColumnReorderMode
+          ? null
+          : _toggleSort,
+      child: Container(
+        decoration: BoxDecoration(
+          color: widget.spreadsheetController.isColumnReorderMode
+              ? Colors.amber.shade100
+              : Colors.grey.shade200,
+          border: BorderDirectional(
+            end: BorderSide(color: Colors.grey.shade400),
+            bottom: BorderSide(color: Colors.grey.shade400),
+          ),
+        ),
+        alignment: Alignment.center,
+        padding: const EdgeInsets.symmetric(horizontal: 4),
+        child: _isRenaming
+            ? TextField(
+                controller: _textController,
+                focusNode: _focusNode,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
+                decoration: const InputDecoration(
+                  isDense: true,
+                  contentPadding: EdgeInsets.zero,
+                  border: InputBorder.none,
+                ),
+                onSubmitted: (_) => _commitRename(),
+                onTapOutside: (_) => _commitRename(),
+              )
+            : Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Flexible(
+                    child: Text(
+                      _displayName,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  if (widget.spreadsheetController.isColumnReorderMode) ...[
+                    const SizedBox(width: 2),
+                    const Icon(Icons.drag_indicator, size: 14),
+                  ],
+                  if (sortPriority != null) ...[
+                    const SizedBox(width: 2),
+                    Text(
+                      '$sortPriority${sortAscending ? '↑' : '↓'}',
+                      style: const TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+      ),
+    );
 
     return Stack(
       clipBehavior: Clip.none,
       children: [
-        GestureDetector(
-          onSecondaryTapDown: (details) =>
-              _showContextMenu(context, details.globalPosition),
-          onLongPressStart: (details) =>
-              _showContextMenu(context, details.globalPosition),
-          onDoubleTap: _startRenaming,
-          onTap: _isRenaming ? null : _toggleSort,
-          child: Container(
-            decoration: BoxDecoration(
-              color: Colors.grey.shade200,
-              // The END edge (right in LTR, left in RTL) - the edge a
-              // column grows away from, and where the resize handle sits.
-              border: BorderDirectional(
-                end: BorderSide(color: Colors.grey.shade400),
-                bottom: BorderSide(color: Colors.grey.shade400),
+        if (widget.spreadsheetController.isColumnReorderMode)
+          DragTarget<int>(
+            onWillAcceptWithDetails: (details) => details.data != dragIndex,
+            onAcceptWithDetails: (details) =>
+                _moveColumn(details.data, dragIndex),
+            builder: (context, candidates, rejected) => Draggable<int>(
+              data: dragIndex,
+              feedback: Material(
+                elevation: 4,
+                child: Container(
+                  width: widget.width,
+                  height: 40,
+                  alignment: Alignment.center,
+                  color: Colors.amber.shade100,
+                  child: Text(_displayName),
+                ),
               ),
+              childWhenDragging: Opacity(opacity: 0.35, child: header),
+              child: header,
             ),
-            alignment: Alignment.center,
-            padding: const EdgeInsets.symmetric(horizontal: 4),
-            child: _isRenaming
-                ? TextField(
-                    controller: _textController,
-                    focusNode: _focusNode,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                    ),
-                    decoration: const InputDecoration(
-                      isDense: true,
-                      contentPadding: EdgeInsets.zero,
-                      border: InputBorder.none,
-                    ),
-                    onSubmitted: (_) => _commitRename(),
-                    onTapOutside: (_) => _commitRename(),
-                  )
-                : Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Flexible(
-                        child: Text(
-                          _displayName,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
-                      if (isSortedColumn) ...[
-                        const SizedBox(width: 2),
-                        Icon(
-                          sortAscending
-                              ? Icons.arrow_upward
-                              : Icons.arrow_downward,
-                          size: 12,
-                        ),
-                      ],
-                    ],
-                  ),
-          ),
-        ),
+          )
+        else
+          header,
         if (widget.onResize != null)
           // On the END edge: a column is laid out growing away from its
           // start, so the end edge is the one that actually moves when the

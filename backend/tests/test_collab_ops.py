@@ -294,6 +294,20 @@ def test_insert_column_goes_before_the_named_column_and_reports_its_id():
         assert data.column_ids == [columns[0], outcome.applied[0]["id"], columns[1], columns[2]]
 
 
+def test_move_column_uses_stable_ids_and_preserves_column_contents():
+    with tempfile.TemporaryDirectory() as folder:
+        c = make_controller(folder)
+        _, columns, sheet = ids(c)
+
+        outcome = run(c, batch(sheet, {"op": "move_column", "column": columns[2], "before": columns[0]}))
+
+        data = c.grid_data()
+        assert outcome.applied == [{"op": "move_column", "column": columns[2], "before": columns[0]}]
+        assert data.headers == ["Score", "Name", "Age"]
+        assert data.column_ids == [columns[2], columns[0], columns[1]]
+        assert data.rows[0] == {"Score": 90, "Name": "Alice", "Age": 25}
+
+
 def test_a_column_name_clash_refuses_the_batch_before_anything_changes():
     with tempfile.TemporaryDirectory() as folder:
         c = make_controller(folder)

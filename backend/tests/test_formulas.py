@@ -162,6 +162,25 @@ def test_insert_and_delete_column_rewrite_stored_formulas():
         assert formulas(c)[(1, 2)] == "=SUM(#REF!)"
 
 
+def test_moving_a_column_preserves_column_values_and_rewrites_references():
+    with tempfile.TemporaryDirectory() as folder:
+        c = make(folder)
+        column_ids = c.grid_data().column_ids
+
+        assert c.move_column("x", "z") is True
+
+        data = c.grid_data()
+        assert data.headers == ["y", "x", "z"]
+        assert data.column_ids == [column_ids[1], column_ids[0], column_ids[2]]
+        assert formulas(c)[(0, 2)] == "=B1+A1"
+        assert formulas(c)[(1, 2)] == "=SUM(B1:B4)"
+
+        assert c.save_document() is True
+        fresh = reopen(c, folder)
+        assert fresh.grid_data().headers == ["y", "x", "z"]
+        assert formulas(fresh)[(0, 2)] == "=B1+A1"
+
+
 def test_undo_restores_the_original_formulas_exactly():
     with tempfile.TemporaryDirectory() as folder:
         c = make(folder)

@@ -435,6 +435,9 @@ class Controller:
             new_name,
         )
 
+    def move_column(self, name: str, before: str | None) -> bool:
+        return self.spreadsheet_service.move_column(name, before)
+
     def set_column_width(self, name: str, width: float) -> bool:
         """
         Set a column's display width in the active document.

@@ -7,7 +7,7 @@ from typing import Any
 import pandas as pd
 
 from backend.models.cell_style import NO_FILL, CellStyle, CellStylePatch
-from backend.models.formula_refs import RefChange, adjust_formula
+from backend.models.formula_refs import RefChange, adjust_formula, adjust_formula_columns
 from backend.models.sheet_appearance import SheetAppearance
 from backend.models.spreadsheet_row import SpreadsheetRow
 from backend.models.spreadsheet_status import SpreadsheetData
@@ -828,6 +828,51 @@ class Sheet:
         self.column_ids[name] = self._new_column_id()
         self.active_view = self.dataframe.copy()
         self._rewrite_formulas(RefChange("column", "insert", index))
+        return True
+
+    def move_column(self, name: str, before: str | None) -> bool:
+        columns = list(self.dataframe.columns)
+        original_columns = list(columns)
+        if name not in columns or (before is not None and before not in columns):
+            return False
+        if name == before:
+            return True
+
+        columns.remove(name)
+        new_index = len(columns) if before is None else columns.index(before)
+        columns.insert(new_index, name)
+        if columns == original_columns:
+            return True
+
+        old_to_new = {
+            index: columns.index(old_name)
+            for index, old_name in enumerate(self.dataframe.columns)
+        }
+        self.dataframe = self.dataframe[columns].copy()
+        self.active_view = self.dataframe.copy()
+
+        changed_any = False
+        for column_index in range(len(self.dataframe.columns)):
+            series = self.dataframe.iloc[:, column_index]
+            if pd.api.types.is_numeric_dtype(series) or pd.api.types.is_datetime64_any_dtype(series):
+                continue
+            values = series.tolist()
+            changed = False
+            for row, value in enumerate(values):
+                if isinstance(value, str) and value.startswith("="):
+                    rewritten = adjust_formula_columns(value, old_to_new)
+                    if rewritten != value:
+                        values[row] = rewritten
+                        changed = True
+            if changed:
+                self.dataframe.isetitem(
+                    column_index,
+                    pd.Series(values, index=series.index, dtype=object),
+                )
+                changed_any = True
+
+        if changed_any:
+            self.active_view = self.dataframe.copy()
         return True
 
     def delete_column(self, name: str) -> bool:

@@ -33,13 +33,16 @@ const Map<String, String> _arabic = {
   'Excelence is the latest version': 'أنت تستخدم أحدث إصدار من Excelence',
   'Version': 'الإصدار',
   'is ready. You have': 'جاهز. لديك',
-  'This update is required to keep using Excelence.': 'هذا التحديث مطلوب لمتابعة استخدام Excelence.',
+  'This update is required to keep using Excelence.':
+      'هذا التحديث مطلوب لمتابعة استخدام Excelence.',
   "What's new": 'الجديد',
-  'Excelence will close and open again in a moment.': 'سيُغلق Excelence ثم يُفتح من جديد بعد لحظات.',
+  'Excelence will close and open again in a moment.':
+      'سيُغلق Excelence ثم يُفتح من جديد بعد لحظات.',
   'Later': 'لاحقًا',
   'Update now': 'حدّث الآن',
   'Quit': 'خروج',
-  'No update has been published for this device.': 'لا يوجد تحديث منشور لهذا الجهاز.',
+  'No update has been published for this device.':
+      'لا يوجد تحديث منشور لهذا الجهاز.',
   'Done': 'تم',
   'Sheet': 'ورقة العمل',
   'Right-to-left': 'من اليمين إلى اليسار',
@@ -189,6 +192,9 @@ const Map<String, String> _arabic = {
   'Sort descending': 'ترتيب تنازلي',
   'Rename column': 'إعادة تسمية العمود',
   'Delete column': 'حذف العمود',
+  'Reorder columns': 'إعادة ترتيب الأعمدة',
+  'Finish reordering columns': 'إنهاء إعادة ترتيب الأعمدة',
+  'Failed to reorder columns: ': 'تعذّر إعادة ترتيب الأعمدة: ',
   'Sort': 'فرز',
   'Failed to delete row: ': 'تعذّر حذف الصف: ',
   'Failed to rename column: ': 'تعذّرت إعادة تسمية العمود: ',
@@ -273,34 +279,22 @@ const Map<String, String> _arabic = {
   'Search...': 'بحث...',
   'Could not open a document. Check that the server is running and that this device can reach it.':
       'تعذّر فتح مستند. تحقق من تشغيل الخادم وإمكانية الوصول إليه من هذا الجهاز.',
-  'Connect':
-      'اتصال',
-  'Connection':
-      'الاتصال',
-  'Server':
-      'الخادم',
-  'Server address':
-      'عنوان الخادم',
-  'Access token (if the server has one)':
-      'رمز الوصول (إن كان للخادم رمز)',
-  'Test connection':
-      'اختبار الاتصال',
-  'Save anyway':
-      'حفظ على أي حال',
-  'Show':
-      'إظهار',
-  'Hide':
-      'إخفاء',
-  'Change server address':
-      'تغيير عنوان الخادم',
-  'Connect to your Excelence server':
-      'الاتصال بخادم Excelence',
+  'Connect': 'اتصال',
+  'Connection': 'الاتصال',
+  'Server': 'الخادم',
+  'Server address': 'عنوان الخادم',
+  'Access token (if the server has one)': 'رمز الوصول (إن كان للخادم رمز)',
+  'Test connection': 'اختبار الاتصال',
+  'Save anyway': 'حفظ على أي حال',
+  'Show': 'إظهار',
+  'Hide': 'إخفاء',
+  'Change server address': 'تغيير عنوان الخادم',
+  'Connect to your Excelence server': 'الاتصال بخادم Excelence',
   'Enter the network address of the PC that runs the server. It is kept on this device; you can change it later in Settings.':
       'أدخل عنوان الشبكة للكمبيوتر الذي يشغّل الخادم. يُحفظ على هذا الجهاز ويمكنك تغييره لاحقًا من الإعدادات.',
   'The server shows its address and token with: excelence-server config show':
       'يعرض الخادم عنوانه والرمز عبر الأمر: excelence-server config show',
-  'Enter the server address.':
-      'أدخل عنوان الخادم.',
+  'Enter the server address.': 'أدخل عنوان الخادم.',
   'That is not a valid address. Example: http://192.168.1.20:8000':
       'هذا ليس عنوانًا صالحًا. مثال: http://192.168.1.20:8000',
   'localhost cannot be used. Enter the network address of the PC that runs the server, for example http://192.168.1.20:8000':
@@ -309,8 +303,7 @@ const Map<String, String> _arabic = {
       'أضف رقم المنفذ. مثال: http://192.168.1.20:8000',
   'Enter only the address and the port, with nothing after them.':
       'أدخل العنوان والمنفذ فقط، دون أي شيء بعدهما.',
-  'Connected to the Excelence server.':
-      'تم الاتصال بخادم Excelence.',
+  'Connected to the Excelence server.': 'تم الاتصال بخادم Excelence.',
   'Cannot reach the server. Check that it is running, that this device is on the same network, and that the address is right.':
       'تعذّر الوصول إلى الخادم. تحقق من أنه يعمل، وأن هذا الجهاز على الشبكة نفسها، وأن العنوان صحيح.',
   'The server did not answer in time. Check the address and the network, then try again.':
@@ -325,16 +318,11 @@ const Map<String, String> _arabic = {
       'تعذّر حفظ المستند المفتوح أولًا، لذلك لم يتغير العنوان. حاول مرة أخرى.',
   'This address comes from the build and is not saved on this device. Press Save to keep it.':
       'هذا العنوان مأخوذ من نسخة التطبيق وغير محفوظ على هذا الجهاز. اضغط حفظ للاحتفاظ به.',
-  'Find server':
-      'البحث عن الخادم',
-  'Choose a server':
-      'اختر خادمًا',
-  'Use it':
-      'استخدمه',
-  'Ignore':
-      'تجاهل',
-  'Server found':
-      'تم العثور على خادم',
+  'Find server': 'البحث عن الخادم',
+  'Choose a server': 'اختر خادمًا',
+  'Use it': 'استخدمه',
+  'Ignore': 'تجاهل',
+  'Server found': 'تم العثور على خادم',
   'Looking for the server on this network...':
       'جارٍ البحث عن الخادم على هذه الشبكة...',
   'The server answers at the saved address. Press Try again.':

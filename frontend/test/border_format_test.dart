@@ -29,30 +29,20 @@ class _BorderService extends SpreadsheetService {
   int patchCalls = 0;
 
   @override
-  Future<SpreadsheetData> setCellStylePatches({
-    required List<
-      ({
-        int startRow,
-        int startColumn,
-        int endRow,
-        int endColumn,
-        Map<String, dynamic> style,
-        List<String> reset,
-      })
-    >
-    patches,
-  }) async {
+  Future<OpsResult> submitOps(Map<String, dynamic> batch) async {
     patchCalls++;
-    savedPatches = patches;
-    return SpreadsheetData(
-      headers: const ['A', 'B'],
-      rows: const [
-        {'A': 'one', 'B': 'two'},
-        {'A': 'three', 'B': 'four'},
-      ],
-      rowCount: 2,
-      columnCount: 2,
-    );
+    savedPatches = [
+      for (final op in batch['ops'] as List<dynamic>)
+        (
+          startRow: 0,
+          startColumn: 0,
+          endRow: 1,
+          endColumn: 1,
+          style: Map<String, dynamic>.from(op['style'] as Map),
+          reset: (op['reset'] as List<dynamic>).cast<String>(),
+        ),
+    ];
+    return const OpsResult(accepted: true, revision: 1);
   }
 
   @override

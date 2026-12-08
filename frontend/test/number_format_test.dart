@@ -19,21 +19,10 @@ class _NumberFormatService extends SpreadsheetService {
   Map<String, dynamic>? savedStyle;
 
   @override
-  Future<SpreadsheetData> setCellStyles({
-    required List<({int startRow, int startColumn, int endRow, int endColumn})>
-    ranges,
-    required Map<String, dynamic> style,
-    required List<String> reset,
-  }) async {
-    savedStyle = style;
-    return SpreadsheetData(
-      headers: const ['Rate'],
-      rows: const [
-        {'Rate': '0.125'},
-      ],
-      rowCount: 1,
-      columnCount: 1,
-    );
+  Future<OpsResult> submitOps(Map<String, dynamic> batch) async {
+    final op = (batch['ops'] as List<dynamic>).first as Map<String, dynamic>;
+    savedStyle = Map<String, dynamic>.from(op['style'] as Map);
+    return const OpsResult(accepted: true, revision: 1);
   }
 
   @override

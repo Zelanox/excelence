@@ -163,3 +163,20 @@ def adjust_formula(formula: str, change: RefChange) -> str:
         return formula
 
     return _PATTERN.sub(lambda match: _rewrite(match, change), formula)
+
+
+def adjust_formula_columns(formula: str, positions: dict[int, int]) -> str:
+    """Re-map referenced columns after a column reorder."""
+    if not isinstance(formula, str) or not formula.startswith("="):
+        return formula
+
+    def remap(match: re.Match[str]) -> str:
+        start_letters, start_row, end_letters, end_row = match.groups()
+        start_column = positions.get(column_index(start_letters), column_index(start_letters))
+        value = f"{column_letters(start_column)}{start_row}"
+        if end_letters is not None and end_row is not None:
+            end_column = positions.get(column_index(end_letters), column_index(end_letters))
+            value += f":{column_letters(end_column)}{end_row}"
+        return value
+
+    return _PATTERN.sub(remap, formula)

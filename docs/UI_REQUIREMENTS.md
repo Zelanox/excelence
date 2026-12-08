@@ -109,7 +109,7 @@ Requirements met, tests written with the code, backend and Flutter suites green 
 
 ## D. Top menus (placeholders)
 
-Every top menu (File, Edit, View, Insert, Data, Tools, Help) opens. Items whose features are not built yet are greyed out and do nothing; the list is `plannedMenuItems` in `app_menu_bar.dart`. When a feature is built its item is removed from that list and becomes a working item. The menu bar scrolls sideways instead of overflowing on a narrow screen.
+Every top menu (File, Edit, View, Insert, Data, Tools, Help) opens. Items whose features are not built yet are greyed out and do nothing; the list is `plannedMenuItems` in `app_menu_bar.dart`. When a feature is built its item is removed from that list and becomes a working item. The Edit menu's **Reorder columns** mode lets users drag complete columns by their headers; it is available only with a document open. Header sorting supports multiple keys: each newly clicked column is appended as the next tie-breaker, and its header shows its priority and direction. The menu bar scrolls sideways instead of overflowing on a narrow screen.
 
 ## E. Server connection (address and token set after the build)
 

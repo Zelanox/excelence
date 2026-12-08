@@ -63,7 +63,9 @@ void main() {
       final s = sheet(scores).withView(const SheetView(searchQuery: 'AL'));
       expect(shownNames(s), ['Alice']);
 
-      final byNumber = sheet(scores).withView(const SheetView(searchQuery: '9'));
+      final byNumber = sheet(
+        scores,
+      ).withView(const SheetView(searchQuery: '9'));
       expect(shownNames(byNumber), ['Alice', 'Charlie']); // 90 and 95
     });
 
@@ -74,13 +76,23 @@ void main() {
         ['(x', '3'],
       ]);
 
-      expect(shownNames(s.withView(const SheetView(searchQuery: 'a.b'))), ['a.b']);
+      expect(shownNames(s.withView(const SheetView(searchQuery: 'a.b'))), [
+        'a.b',
+      ]);
       expect(shownNames(s.withView(const SheetView(searchQuery: '('))), ['(x']);
     });
 
     test('blank or whitespace-only means no filter', () {
-      expect(sheet(scores).withView(const SheetView(searchQuery: '   ')).isViewActive, isFalse);
-      expect(sheet(scores).withView(const SheetView(searchQuery: '')).isViewActive, isFalse);
+      expect(
+        sheet(
+          scores,
+        ).withView(const SheetView(searchQuery: '   ')).isViewActive,
+        isFalse,
+      );
+      expect(
+        sheet(scores).withView(const SheetView(searchQuery: '')).isViewActive,
+        isFalse,
+      );
     });
 
     test('a query nothing matches shows no rows but keeps the data', () {
@@ -95,9 +107,9 @@ void main() {
       final asc = sheet(scores).withView(const SheetView(sortColumn: 'Score'));
       expect(shownNames(asc), ['Dana', 'Bob', 'Alice', 'Charlie']);
 
-      final desc = sheet(scores).withView(
-        const SheetView(sortColumn: 'Score', sortAscending: false),
-      );
+      final desc = sheet(
+        scores,
+      ).withView(const SheetView(sortColumn: 'Score', sortAscending: false));
       expect(shownNames(desc), ['Charlie', 'Alice', 'Bob', 'Dana']);
     });
 
@@ -111,26 +123,49 @@ void main() {
       expect(shownNames(s), ['b', 'a', 'c']);
     });
 
-    test('numbers, then text (case-insensitive), then blanks - blanks always last', () {
-      final values = [
-        ['r0', '3'],
-        ['r1', 'banana'],
-        ['r2', ''],
-        ['r3', '1'],
-        ['r4', 'Apple'],
-        ['r5', '   '],
-        ['r6', '2.5'],
-        ['r7', 'cherry'],
-      ];
+    test(
+      'numbers, then text (case-insensitive), then blanks - blanks always last',
+      () {
+        final values = [
+          ['r0', '3'],
+          ['r1', 'banana'],
+          ['r2', ''],
+          ['r3', '1'],
+          ['r4', 'Apple'],
+          ['r5', '   '],
+          ['r6', '2.5'],
+          ['r7', 'cherry'],
+        ];
 
-      final asc = sheet(values).withView(const SheetView(sortColumn: 'Score'));
-      expect(shownNames(asc), ['r3', 'r6', 'r0', 'r4', 'r1', 'r7', 'r2', 'r5']);
+        final asc = sheet(
+          values,
+        ).withView(const SheetView(sortColumn: 'Score'));
+        expect(shownNames(asc), [
+          'r3',
+          'r6',
+          'r0',
+          'r4',
+          'r1',
+          'r7',
+          'r2',
+          'r5',
+        ]);
 
-      final desc = sheet(values).withView(
-        const SheetView(sortColumn: 'Score', sortAscending: false),
-      );
-      expect(shownNames(desc), ['r7', 'r1', 'r4', 'r0', 'r6', 'r3', 'r2', 'r5']);
-    });
+        final desc = sheet(
+          values,
+        ).withView(const SheetView(sortColumn: 'Score', sortAscending: false));
+        expect(shownNames(desc), [
+          'r7',
+          'r1',
+          'r4',
+          'r0',
+          'r6',
+          'r3',
+          'r2',
+          'r5',
+        ]);
+      },
+    );
 
     test('ties keep their original order (the sort is stable)', () {
       final s = sheet([
@@ -168,6 +203,44 @@ void main() {
       // Alice 90, Charlie 95, Dana 70 contain "a"; Bob does not.
       expect(shownNames(s), ['Charlie', 'Alice', 'Dana']);
     });
+
+    test('later sort rules break ties without overriding earlier rules', () {
+      final s = sheet([
+        ['a', 'east', '2'],
+        ['b', 'west', '1'],
+        ['c', 'east', '1'],
+        ['d', 'west', '2'],
+        ['e', 'east', '1'],
+      ]).copyWith(headers: const ['Name', 'Region', 'Score']);
+      final sorted = s.withView(
+        const SheetView(
+          sortRules: [
+            SortRule(column: 'Region', ascending: true),
+            SortRule(column: 'Score', ascending: false),
+          ],
+        ),
+      );
+
+      expect(shownNames(sorted), ['a', 'c', 'e', 'd', 'b']);
+    });
+
+    test(
+      'adding and removing a sort rule preserves the remaining priority',
+      () {
+        final primary = const SheetView().withSortRule(
+          'Region',
+          ascending: true,
+        );
+        final multiple = primary.withSortRule('Score', ascending: false);
+        final withoutSecondary = multiple.withoutSortRule('Score');
+
+        expect(multiple.sortRules, [
+          const SortRule(column: 'Region', ascending: true),
+          const SortRule(column: 'Score', ascending: false),
+        ]);
+        expect(withoutSecondary.sortRules, primary.sortRules);
+      },
+    );
   });
 
   group('shown rows versus data rows', () {
@@ -243,7 +316,10 @@ void main() {
       // A refresh from the server brings a fifth row; the same view is re-applied.
       s = SheetModel(
         name: 'Sheet1',
-        allRows: rows([...scores, ['Eve', '80']]),
+        allRows: rows([
+          ...scores,
+          ['Eve', '80'],
+        ]),
         headers: const ['Name', 'Score'],
       ).withView(s.view);
 

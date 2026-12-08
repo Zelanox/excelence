@@ -17,11 +17,10 @@ SheetModel sheet({String sheetId = 's1'}) {
     name: 'Sheet1',
     headers: const ['A', 'B', 'C'],
     allRows: [
-      RowModel(index: 0, cells: [
-        cell(0, 0, '1'),
-        cell(0, 1, '2'),
-        cell(0, 2, '3', '=A1+B1'),
-      ]),
+      RowModel(
+        index: 0,
+        cells: [cell(0, 0, '1'), cell(0, 1, '2'), cell(0, 2, '3', '=A1+B1')],
+      ),
       RowModel(index: 1, cells: [cell(1, 0), cell(1, 1), cell(1, 2)]),
     ],
     sheetId: sheetId,
@@ -37,22 +36,24 @@ BatchMessage batch(
   String kind = 'ops',
   int revision = 1,
 }) {
-  return BatchMessage(batch: {
-    'revision': revision,
-    'kind': kind,
-    'client_id': client,
-    'client_batch_id': 'b1',
-    'sheet_id': sheetId,
-    'ops': ops,
-  });
+  return BatchMessage(
+    batch: {
+      'revision': revision,
+      'kind': kind,
+      'client_id': client,
+      'client_batch_id': 'b1',
+      'sheet_id': sheetId,
+      'ops': ops,
+    },
+  );
 }
 
 Map<String, dynamic> setCells(List<List<Object?>> cells) => {
-      'op': 'set_cells',
-      'cells': [
-        for (final c in cells) {'row': c[0], 'column': c[1], 'value': c[2]},
-      ],
-    };
+  'op': 'set_cells',
+  'cells': [
+    for (final c in cells) {'row': c[0], 'column': c[1], 'value': c[2]},
+  ],
+};
 
 class Setup {
   Setup(SheetModel model) {
@@ -70,24 +71,27 @@ class Setup {
 }
 
 void main() {
-  test('puts the values into the grid and recalculates what depends on them', () {
-    final s = Setup(sheet());
-    addTearDown(s.controller.dispose);
+  test(
+    'puts the values into the grid and recalculates what depends on them',
+    () {
+      final s = Setup(sheet());
+      addTearDown(s.controller.dispose);
 
-    final applied = s.controller.applyRemoteBatchForTesting(
-      batch([
-        setCells([
-          ['r1', 'c1', '10'],
+      final applied = s.controller.applyRemoteBatchForTesting(
+        batch([
+          setCells([
+            ['r1', 'c1', '10'],
+          ]),
         ]),
-      ]),
-    );
+      );
 
-    expect(applied, isTrue);
-    expect(s.cell(0, 0).value, '10');
-    expect(s.cell(0, 2).value, '12');          // =A1+B1
-    expect(s.cell(0, 2).formula, '=A1+B1');
-    expect(s.notifications, 1);
-  });
+      expect(applied, isTrue);
+      expect(s.cell(0, 0).value, '10');
+      expect(s.cell(0, 2).value, '12'); // =A1+B1
+      expect(s.cell(0, 2).formula, '=A1+B1');
+      expect(s.notifications, 1);
+    },
+  );
 
   test('a formula typed by someone else stays a formula here too', () {
     final s = Setup(sheet());
@@ -105,47 +109,44 @@ void main() {
     expect(s.cell(1, 1).value, '2');
   });
 
-  test('null clears a cell, and several cells and operations are applied together', () {
-    final s = Setup(sheet());
-    addTearDown(s.controller.dispose);
+  test(
+    'null clears a cell, and several cells and operations are applied together',
+    () {
+      final s = Setup(sheet());
+      addTearDown(s.controller.dispose);
 
-    final applied = s.controller.applyRemoteBatchForTesting(
-      batch([
-        setCells([
-          ['r1', 'c2', null],
-          ['r2', 'c1', 'x'],
+      final applied = s.controller.applyRemoteBatchForTesting(
+        batch([
+          setCells([
+            ['r1', 'c2', null],
+            ['r2', 'c1', 'x'],
+          ]),
+          setCells([
+            ['r2', 'c3', 'y'],
+          ]),
         ]),
-        setCells([
-          ['r2', 'c3', 'y'],
-        ]),
-      ]),
-    );
+      );
 
-    expect(applied, isTrue);
-    expect(s.cell(0, 1).value, '');
-    expect(s.cell(1, 0).value, 'x');
-    expect(s.cell(1, 2).value, 'y');
-    expect(s.cell(0, 2).value, isNot('3'));   // =A1+B1 was recalculated
-  });
+      expect(applied, isTrue);
+      expect(s.cell(0, 1).value, '');
+      expect(s.cell(1, 0).value, 'x');
+      expect(s.cell(1, 2).value, 'y');
+      expect(s.cell(0, 2).value, isNot('3')); // =A1+B1 was recalculated
+    },
+  );
 
   test('changes that cannot be applied leave the grid exactly as it was', () {
     final cases = <String, BatchMessage>{
-      'another sheet': batch(
-        [
-          setCells([
-            ['r1', 'c1', 'z'],
-          ]),
-        ],
-        sheetId: 's2',
-      ),
-      'a kind of entry that is not a batch of operations': batch(
-        [
-          setCells([
-            ['r1', 'c1', 'z'],
-          ]),
-        ],
-        kind: 'resync',
-      ),
+      'another sheet': batch([
+        setCells([
+          ['r1', 'c1', 'z'],
+        ]),
+      ], sheetId: 's2'),
+      'a kind of entry that is not a batch of operations': batch([
+        setCells([
+          ['r1', 'c1', 'z'],
+        ]),
+      ], kind: 'resync'),
       'an operation that is not a cell change': batch([
         {'op': 'insert_row', 'before': null, 'id': 'r3'},
       ]),
@@ -171,7 +172,11 @@ void main() {
       final s = Setup(sheet());
       addTearDown(s.controller.dispose);
 
-      expect(s.controller.applyRemoteBatchForTesting(message), isFalse, reason: name);
+      expect(
+        s.controller.applyRemoteBatchForTesting(message),
+        isFalse,
+        reason: name,
+      );
       expect(s.cell(0, 0).value, '1', reason: name);
       expect(s.notifications, 0, reason: name);
     });
@@ -182,14 +187,11 @@ void main() {
     addTearDown(s.controller.dispose);
 
     final applied = s.controller.applyRemoteBatchForTesting(
-      batch(
-        [
-          setCells([
-            ['r1', 'c1', 'z'],
-          ]),
-        ],
-        sheetId: '',
-      ),
+      batch([
+        setCells([
+          ['r1', 'c1', 'z'],
+        ]),
+      ], sheetId: ''),
     );
 
     expect(applied, isFalse);
@@ -201,18 +203,81 @@ void main() {
     addTearDown(s.controller.dispose);
 
     final applied = s.controller.applyRemoteBatchForTesting(
-      batch(
-        [
-          setCells([
-            ['r1', 'c1', 'from the echo'],
-          ]),
-        ],
-        client: s.service.clientId,
-      ),
+      batch([
+        setCells([
+          ['r1', 'c1', 'from the echo'],
+        ]),
+      ], client: s.service.clientId),
     );
 
-    expect(applied, isTrue);                   // nothing to do counts as done
+    expect(applied, isTrue); // nothing to do counts as done
     expect(s.cell(0, 0).value, '1');
     expect(s.notifications, 0);
+  });
+
+  test('applies somebody else\'s cell formatting directly', () {
+    final s = Setup(sheet());
+    addTearDown(s.controller.dispose);
+
+    final applied = s.controller.applyRemoteBatchForTesting(
+      batch([
+        {
+          'op': 'set_cell_style',
+          'ranges': [
+            {
+              'start_row': 'r1',
+              'end_row': 'r2',
+              'start_column': 'c1',
+              'end_column': 'c2',
+            },
+          ],
+          'style': {'bold': true, 'border_top_style': 'thin'},
+          'reset': ['italic'],
+        },
+      ]),
+    );
+
+    expect(applied, isTrue);
+    expect(s.cell(0, 0).style.bold, isTrue);
+    expect(s.cell(1, 1).style.borderTopStyle, 'thin');
+    expect(s.notifications, 1);
+  });
+
+  test('applies somebody else\'s text-default formatting directly', () {
+    final s = Setup(sheet());
+    addTearDown(s.controller.dispose);
+
+    final applied = s.controller.applyRemoteBatchForTesting(
+      batch([
+        {
+          'op': 'set_text_defaults',
+          'style': {'font_size': 14.0, 'color': '123456'},
+          'reset': <String>[],
+        },
+      ]),
+    );
+
+    expect(applied, isTrue);
+    expect(s.controller.spreadsheet!.activeSheet.textDefaults.fontSize, 14);
+    expect(s.controller.spreadsheet!.activeSheet.textDefaults.color, '123456');
+    expect(s.notifications, 1);
+  });
+
+  test('an invalid or unsupported formatting batch reloads instead', () {
+    final s = Setup(sheet());
+    addTearDown(s.controller.dispose);
+
+    expect(
+      s.controller.applyRemoteBatchForTesting(
+        batch([
+          {
+            'op': 'set_appearance',
+            'style': {'banding': true},
+            'reset': <String>[],
+          },
+        ]),
+      ),
+      isFalse,
+    );
   });
 }

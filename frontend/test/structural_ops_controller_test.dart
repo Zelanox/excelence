@@ -1,9 +1,12 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:frontend/features/spreadsheet/controllers/spreadsheet_controller.dart';
 import 'package:frontend/features/spreadsheet/models/cell_model.dart';
 import 'package:frontend/features/spreadsheet/models/row_model.dart';
 import 'package:frontend/features/spreadsheet/models/sheet_model.dart';
+import 'package:frontend/features/spreadsheet/models/sheet_view.dart';
+import 'package:frontend/features/spreadsheet/presentation_v2/widgets/grid_column_header.dart';
 import 'package:frontend/features/spreadsheet/services/spreadsheet_service.dart';
 import 'support/fake_spreadsheet_service.dart';
 
@@ -72,6 +75,22 @@ class _SheetOpsService extends _StructuralOpsService {
   }
 }
 
+class _MoveColumnService extends _StructuralOpsService {
+  @override
+  Future<SpreadsheetData> loadData() async => SpreadsheetData(
+    headers: const ['B', 'A'],
+    rows: const [
+      {'A': 'one', 'B': 'two'},
+      {'A': 'three', 'B': 'four'},
+    ],
+    rowCount: 2,
+    columnCount: 2,
+    sheetId: 's1',
+    rowIds: const ['r1', 'r2'],
+    columnIds: const ['c2', 'c1'],
+  );
+}
+
 SheetModel _sheet() => SheetModel(
   name: 'Sheet1',
   headers: const ['A', 'B'],
@@ -91,6 +110,125 @@ SheetModel _sheet() => SheetModel(
 );
 
 void main() {
+  testWidgets('clicking another header adds a lower-priority sort key', (
+    tester,
+  ) async {
+    final controller = SpreadsheetController(_StructuralOpsService())
+      ..showSheetForTesting(_sheet());
+    addTearDown(controller.dispose);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SizedBox(
+            height: 40,
+            child: AnimatedBuilder(
+              animation: controller,
+              builder: (context, _) => Row(
+                children: [
+                  for (var index = 0; index < 2; index++)
+                    SizedBox(
+                      width: 100,
+                      child: GridColumnHeader(
+                        columnIndex: index,
+                        width: 100,
+                        spreadsheetController: controller,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    expect(controller.spreadsheet!.activeSheet.headers, ['A', 'B']);
+    final firstHeader = find.byType(GridColumnHeader).first;
+    final headerGesture = tester.widget<GestureDetector>(
+      find
+          .descendant(of: firstHeader, matching: find.byType(GestureDetector))
+          .first,
+    );
+    expect(headerGesture.onTap, isNotNull);
+    headerGesture.onTap!.call();
+    await tester.pumpAndSettle();
+    expect(
+      controller.spreadsheet!.activeSheet.view.sortRuleFor('A'),
+      isNotNull,
+    );
+    final secondHeaderGesture = tester.widget<GestureDetector>(
+      find
+          .descendant(
+            of: find.byType(GridColumnHeader).last,
+            matching: find.byType(GestureDetector),
+          )
+          .first,
+    );
+    secondHeaderGesture.onTap!.call();
+    await tester.pumpAndSettle();
+    expect(controller.spreadsheet!.activeSheet.view.activeSortRules, [
+      const SortRule(column: 'A', ascending: true),
+      const SortRule(column: 'B', ascending: true),
+    ]);
+
+    final updatedSecondHeaderGesture = tester.widget<GestureDetector>(
+      find
+          .descendant(
+            of: find.byType(GridColumnHeader).last,
+            matching: find.byType(GestureDetector),
+          )
+          .first,
+    );
+    updatedSecondHeaderGesture.onTap!.call();
+    await tester.pumpAndSettle();
+    expect(
+      controller.spreadsheet!.activeSheet.view.activeSortRules.last.ascending,
+      isFalse,
+    );
+  });
+
+  testWidgets('Edit reorder mode lets a drag move one complete column', (
+    tester,
+  ) async {
+    final service = _MoveColumnService();
+    final controller = SpreadsheetController(service)
+      ..showSheetForTesting(_sheet());
+    controller.setColumnReorderMode(true);
+    addTearDown(controller.dispose);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SizedBox(
+            height: 40,
+            child: Row(
+              children: [
+                for (var index = 0; index < 2; index++)
+                  SizedBox(
+                    width: 100,
+                    child: GridColumnHeader(
+                      columnIndex: index,
+                      width: 100,
+                      spreadsheetController: controller,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.drag(find.text('A'), const Offset(100, 0));
+    await tester.pumpAndSettle();
+
+    expect(service.batches.single['ops'], [
+      {'op': 'move_column', 'column': 'c1', 'before': null},
+    ]);
+    await controller.flushPendingChanges();
+  });
+
   test(
     'sheet operations use stable sheet IDs and broadcast new sheets',
     () async {
@@ -147,4 +285,27 @@ void main() {
     ]);
     expect(service.batches.every((batch) => batch['sheet_id'] == 's1'), isTrue);
   });
+
+  test(
+    'moving a column submits stable IDs and refreshes the new order',
+    () async {
+      final service = _MoveColumnService();
+      final controller = SpreadsheetController(service);
+      addTearDown(controller.dispose);
+      controller.showSheetForTesting(_sheet());
+
+      await controller.moveColumn(fromIndex: 0, toIndex: 1);
+
+      expect(service.batches.single['ops'], [
+        {'op': 'move_column', 'column': 'c1', 'before': null},
+      ]);
+      expect(controller.spreadsheet!.activeSheet.headers, ['B', 'A']);
+      expect(
+        controller.spreadsheet!.activeSheet.allRows.first.cells.map(
+          (cell) => cell.value,
+        ),
+        ['two', 'one'],
+      );
+    },
+  );
 }

@@ -88,3 +88,66 @@ Map<String, dynamic>? buildSetCellsBatch({
     ],
   );
 }
+
+/// Builds one or more `set_cell_style` operations from canonical row and
+/// column ranges in [sheet]. The live protocol uses stable IDs, never grid
+/// positions.
+List<Map<String, dynamic>>? buildSetCellStyleOps({
+  required SheetModel sheet,
+  required List<
+    ({
+      int startRow,
+      int startColumn,
+      int endRow,
+      int endColumn,
+      Map<String, dynamic> style,
+      List<String> reset,
+    })
+  >
+  patches,
+}) {
+  if (!sheet.hasIds || patches.isEmpty) {
+    return null;
+  }
+
+  final ops = <Map<String, dynamic>>[];
+
+  for (final patch in patches) {
+    final startRow = patch.startRow;
+    final endRow = patch.endRow;
+    final startColumn = patch.startColumn;
+    final endColumn = patch.endColumn;
+
+    if (startRow < 0 ||
+        endRow < 0 ||
+        startRow >= sheet.rowIds.length ||
+        endRow >= sheet.rowIds.length ||
+        startColumn < 0 ||
+        endColumn < 0 ||
+        startColumn >= sheet.columnIds.length ||
+        endColumn >= sheet.columnIds.length) {
+      return null;
+    }
+
+    final firstRow = startRow < endRow ? startRow : endRow;
+    final lastRow = startRow > endRow ? startRow : endRow;
+    final firstColumn = startColumn < endColumn ? startColumn : endColumn;
+    final lastColumn = startColumn > endColumn ? startColumn : endColumn;
+
+    ops.add({
+      'op': 'set_cell_style',
+      'ranges': [
+        {
+          'start_row': sheet.rowIds[firstRow],
+          'end_row': sheet.rowIds[lastRow],
+          'start_column': sheet.columnIds[firstColumn],
+          'end_column': sheet.columnIds[lastColumn],
+        },
+      ],
+      'style': patch.style,
+      'reset': patch.reset,
+    });
+  }
+
+  return ops;
+}

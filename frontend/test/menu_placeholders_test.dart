@@ -3,16 +3,20 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:frontend/features/shell/widgets/app_menu_bar.dart';
 import 'package:frontend/features/spreadsheet/controllers/spreadsheet_controller.dart';
+import 'package:frontend/features/spreadsheet/models/cell_model.dart';
+import 'package:frontend/features/spreadsheet/models/row_model.dart';
+import 'package:frontend/features/spreadsheet/models/sheet_model.dart';
 
 import 'support/fake_spreadsheet_service.dart';
 
 /// The top menus already have their final shape: items that are not built
 /// yet are shown greyed out and do nothing.
 
-Future<void> pumpBar(
+Future<SpreadsheetController> pumpBar(
   WidgetTester tester, {
   double width = 800,
   bool mobile = false,
+  bool withDocument = false,
 }) async {
   tester.view.physicalSize = Size(width, 600);
   tester.view.devicePixelRatio = 1.0;
@@ -20,6 +24,23 @@ Future<void> pumpBar(
 
   final controller = SpreadsheetController(FakeService());
   addTearDown(controller.dispose);
+  if (withDocument) {
+    controller.showSheetForTesting(
+      SheetModel(
+        name: 'Sheet1',
+        headers: const ['A', 'B'],
+        allRows: [
+          RowModel(
+            index: 0,
+            cells: [CellModel(row: 0, column: 0), CellModel(row: 0, column: 1)],
+          ),
+        ],
+        sheetId: 's1',
+        rowIds: const ['r1'],
+        columnIds: const ['c1', 'c2'],
+      ),
+    );
+  }
 
   await tester.pumpWidget(
     MaterialApp(
@@ -29,6 +50,7 @@ Future<void> pumpBar(
       ),
     ),
   );
+  return controller;
 }
 
 bool isEnabled(WidgetTester tester, String label) {
@@ -97,6 +119,32 @@ void main() {
 
     expect(tester.takeException(), isNull);
     expect(find.text('Help'), findsOneWidget);
+  });
+
+  testWidgets('Edit menu toggles column-reordering mode', (tester) async {
+    final controller = await pumpBar(tester, withDocument: true);
+
+    await tester.tap(find.text('Edit'));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.ancestor(
+        of: find.text('Reorder columns'),
+        matching: find.byWidgetPredicate((widget) => widget is PopupMenuItem),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(controller.isColumnReorderMode, isTrue);
+
+    await tester.tap(find.text('Edit'));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.ancestor(
+        of: find.text('Finish reordering columns'),
+        matching: find.byWidgetPredicate((widget) => widget is PopupMenuItem),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(controller.isColumnReorderMode, isFalse);
   });
 
   testWidgets('mobile top menus have 48 pixel touch targets and can scroll', (

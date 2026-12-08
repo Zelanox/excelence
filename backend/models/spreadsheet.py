@@ -258,6 +258,14 @@ class Spreadsheet:
 
         return sheet.rename_column(old_name, new_name)
 
+    def move_column(self, name, before):
+        sheet = self.current_sheet()
+
+        if sheet is None:
+            return False
+
+        return sheet.move_column(name, before)
+
     def set_column_width(
         self,
         name,

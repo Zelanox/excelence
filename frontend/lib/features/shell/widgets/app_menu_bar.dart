@@ -152,6 +152,46 @@ class _ToolsMenu extends StatelessWidget {
   }
 }
 
+class _EditMenu extends StatelessWidget {
+  const _EditMenu({required this.spreadsheetController});
+
+  final SpreadsheetController spreadsheetController;
+
+  @override
+  Widget build(BuildContext context) {
+    final touchLayout = _isTouchLayout(context);
+    return PopupMenuButton<String>(
+      tooltip: '',
+      offset: const Offset(0, 24),
+      onSelected: (action) {
+        if (action == 'reorder_columns') {
+          spreadsheetController.setColumnReorderMode(
+            !spreadsheetController.isColumnReorderMode,
+          );
+        }
+      },
+      itemBuilder: (context) => [
+        CheckedPopupMenuItem<String>(
+          value: 'reorder_columns',
+          enabled: spreadsheetController.hasDocument,
+          checked: spreadsheetController.isColumnReorderMode,
+          child: Text(
+            appText(
+              context,
+              spreadsheetController.isColumnReorderMode
+                  ? 'Finish reordering columns'
+                  : 'Reorder columns',
+            ),
+          ),
+        ),
+        const PopupMenuDivider(),
+        ..._plannedEntries<String>(context, 'Edit'),
+      ],
+      child: _menuLabel(context, 'Edit', touchLayout: touchLayout),
+    );
+  }
+}
+
 enum _FileMenuAction {
   newDocument,
   openDocument,
@@ -276,7 +316,7 @@ class AppMenuBar extends StatelessWidget {
               child: _menuLabel(context, 'File', touchLayout: touchLayout),
             ),
             SizedBox(width: touchLayout ? 8 : 20),
-            const _PlannedMenu('Edit'),
+            _EditMenu(spreadsheetController: spreadsheetController),
             SizedBox(width: touchLayout ? 8 : 20),
             const _PlannedMenu('View'),
             SizedBox(width: touchLayout ? 8 : 20),

@@ -61,6 +61,15 @@ class SpreadsheetController extends ChangeNotifier {
   // or no document is open). See _startLive.
   LiveCoordinator? _live;
   bool _disposed = false;
+  bool _isColumnReorderMode = false;
+
+  bool get isColumnReorderMode => _isColumnReorderMode;
+
+  void setColumnReorderMode(bool enabled) {
+    if (_isColumnReorderMode == enabled) return;
+    _isColumnReorderMode = enabled;
+    notifyListeners();
+  }
 
   // The document that is open, and whether one is being opened right now
   // (see _sessionLost).
@@ -117,6 +126,16 @@ class SpreadsheetController extends ChangeNotifier {
 
   bool get sortAscending =>
       _spreadsheet?.activeSheet.view.sortAscending ?? true;
+
+  int? sortPriorityFor(String column) {
+    final rules = _spreadsheet?.activeSheet.view.activeSortRules;
+    if (rules == null) return null;
+    final index = rules.indexWhere((rule) => rule.column == column);
+    return index < 0 ? null : index + 1;
+  }
+
+  bool? sortDirectionFor(String column) =>
+      _spreadsheet?.activeSheet.view.sortRuleFor(column)?.ascending;
 
   bool get canUndo => _undoStack.isNotEmpty;
   bool get canRedo => _redoStack.isNotEmpty;
@@ -406,39 +425,141 @@ class SpreadsheetController extends ChangeNotifier {
     };
 
     final edits = <({int row, int column, String value})>[];
+    var styleChanges = false;
+    var textDefaultChanged = false;
+    final styleReplacements = <int, RowModel>{};
+    TextStyleSpec? textDefaultsPatch;
+    Set<String> textDefaultsReset = const {};
 
     for (final op in ops) {
-      if (op is! Map<String, dynamic> || op['op'] != 'set_cells') {
+      if (op is! Map<String, dynamic>) {
         return false;
       }
 
-      final cells = op['cells'];
+      switch (op['op']) {
+        case 'set_cells':
+          final cells = op['cells'];
+          if (cells is! List<dynamic>) {
+            return false;
+          }
+          for (final cell in cells) {
+            if (cell is! Map<String, dynamic>) {
+              return false;
+            }
+            final row = rowIndex[cell['row']?.toString()];
+            final column = columnIndex[cell['column']?.toString()];
+            if (row == null || column == null) {
+              return false;
+            }
+            edits.add((
+              row: row,
+              column: column,
+              value: cell['value']?.toString() ?? '',
+            ));
+          }
 
-      if (cells is! List<dynamic>) {
-        return false;
-      }
+        case 'set_cell_style':
+          final ranges = op['ranges'];
+          final styleJson = op['style'];
+          final resetJson = op['reset'];
+          if (ranges is! List<dynamic> ||
+              styleJson is! Map<String, dynamic> ||
+              resetJson is! List<dynamic>) {
+            return false;
+          }
 
-      for (final cell in cells) {
-        if (cell is! Map<String, dynamic>) {
+          final style = TextStyleSpec.fromJson(styleJson);
+          final reset = resetJson.whereType<String>().toSet();
+          styleChanges = true;
+
+          for (final range in ranges) {
+            if (range is! Map<String, dynamic>) {
+              return false;
+            }
+            final startRow = rowIndex[range['start_row']?.toString()];
+            final endRow = rowIndex[range['end_row']?.toString()];
+            final startColumn = columnIndex[range['start_column']?.toString()];
+            final endColumn = columnIndex[range['end_column']?.toString()];
+            if (startRow == null ||
+                endRow == null ||
+                startColumn == null ||
+                endColumn == null) {
+              return false;
+            }
+
+            final firstRow = startRow < endRow ? startRow : endRow;
+            final lastRow = startRow > endRow ? startRow : endRow;
+            final firstColumn = startColumn < endColumn
+                ? startColumn
+                : endColumn;
+            final lastColumn = startColumn > endColumn
+                ? startColumn
+                : endColumn;
+
+            for (var row = firstRow; row <= lastRow; row++) {
+              final current = styleReplacements[row] ?? sheet.allRows[row];
+              final cells = List<CellModel>.from(current.cells);
+              for (
+                var column = firstColumn;
+                column <= lastColumn && column < cells.length;
+                column++
+              ) {
+                final cell = cells[column];
+                cells[column] = cell.copyWith(
+                  style: cell.style.applied(style, reset: reset),
+                );
+              }
+              styleReplacements[row] = RowModel(
+                index: current.index,
+                cells: cells,
+              );
+            }
+          }
+
+        case 'set_text_defaults':
+          final styleJson = op['style'];
+          final resetJson = op['reset'];
+          if (styleJson is! Map<String, dynamic> ||
+              resetJson is! List<dynamic>) {
+            return false;
+          }
+          textDefaultsPatch = TextStyleSpec.fromJson(styleJson);
+          textDefaultsReset = resetJson.whereType<String>().toSet();
+          textDefaultChanged = true;
+
+        default:
           return false;
-        }
-
-        final row = rowIndex[cell['row']?.toString()];
-        final column = columnIndex[cell['column']?.toString()];
-
-        if (row == null || column == null) {
-          return false;
-        }
-
-        edits.add((
-          row: row,
-          column: column,
-          value: cell['value']?.toString() ?? '',
-        ));
       }
     }
 
-    _applyRemoteCellEdits(edits);
+    if (edits.isNotEmpty) {
+      _applyRemoteCellEdits(edits);
+    }
+
+    if (styleChanges || textDefaultChanged) {
+      final updatedSheets = List<SheetModel>.from(current.sheets);
+      var updatedSheet = sheet.withSourceRows(styleReplacements);
+
+      if (textDefaultChanged) {
+        updatedSheet = updatedSheet.copyWith(
+          textDefaults: updatedSheet.textDefaults.applied(
+            textDefaultsPatch ?? TextStyleSpec.empty,
+            reset: textDefaultsReset,
+          ),
+        );
+      }
+
+      updatedSheets[current.activeSheetIndex] = updatedSheet;
+      _spreadsheet = SpreadsheetModel(
+        activeSheetIndex: current.activeSheetIndex,
+        sheets: updatedSheets,
+        availableSheetNames: current.availableSheetNames,
+      );
+      _undoStack.clear();
+      _redoStack.clear();
+      notifyListeners();
+    }
+
     return true;
   }
 
@@ -644,6 +765,7 @@ class SpreadsheetController extends ChangeNotifier {
 
   Future<void> loadDocument(String filename) async {
     _loadingDocument = true;
+    _isColumnReorderMode = false;
 
     // Tell the screen right away, so it can show "loading" instead of the
     // "No document open" screen while the document is being fetched.
@@ -799,6 +921,7 @@ class SpreadsheetController extends ChangeNotifier {
   void _resetToNoDocument() {
     _stopLive();
     _spreadsheet = null;
+    _isColumnReorderMode = false;
     _openFilename = null;
     _undoStack.clear();
     _redoStack.clear();
@@ -1582,6 +1705,52 @@ class SpreadsheetController extends ChangeNotifier {
     }
   }
 
+  /// Moves a column to [toIndex], persisting the move by stable column IDs.
+  Future<void> moveColumn({
+    required int fromIndex,
+    required int toIndex,
+  }) async {
+    final currentSpreadsheet = _spreadsheet;
+    if (currentSpreadsheet == null) return;
+
+    final sheet = currentSpreadsheet.activeSheet;
+    if (!sheet.hasIds ||
+        fromIndex < 0 ||
+        toIndex < 0 ||
+        fromIndex >= sheet.columnIds.length ||
+        toIndex >= sheet.columnIds.length ||
+        fromIndex == toIndex) {
+      return;
+    }
+
+    final reorderedIds = List<String>.of(sheet.columnIds)
+      ..removeAt(fromIndex)
+      ..insert(toIndex, sheet.columnIds[fromIndex]);
+    final before = toIndex + 1 < reorderedIds.length
+        ? reorderedIds[toIndex + 1]
+        : null;
+
+    _recordHistoryPoint();
+    try {
+      await _flushPendingSaves();
+      final data = await _applySheetStructuralOp(sheet, {
+        'op': 'move_column',
+        'column': sheet.columnIds[fromIndex],
+        'before': before,
+      });
+      _markDirty();
+      _replaceActiveSheet(data);
+      notifyListeners();
+    } catch (error, stackTrace) {
+      debugPrint('[SpreadsheetController.moveColumn] Error: $error');
+      debugPrintStack(stackTrace: stackTrace);
+      if (_undoStack.isNotEmpty) {
+        _undoStack.removeLast();
+      }
+      rethrow;
+    }
+  }
+
   /// Applies width [width] to column [name] in local state only, with no
   /// backend call - used while a resize drag is in progress so the
   /// column visibly follows the pointer every frame without firing a
@@ -1913,11 +2082,26 @@ class SpreadsheetController extends ChangeNotifier {
     _enqueueBackendWrite(
       errorPrefix: 'Failed to save formatting',
       job: () async {
-        await _service.setCellStyles(
-          ranges: ranges,
-          style: set.toJson(),
-          reset: reset.toList(),
+        final ops = buildSetCellStyleOps(
+          sheet: sheet,
+          patches: [
+            for (final range in ranges)
+              (
+                startRow: range.startRow,
+                startColumn: range.startColumn,
+                endRow: range.endRow,
+                endColumn: range.endColumn,
+                style: set.toJson(),
+                reset: reset.toList(),
+              ),
+          ],
         );
+
+        if (ops == null) {
+          throw StateError('The formatting change could not be batched.');
+        }
+
+        await _submitStructuralOps(ops: ops, sheetId: sheet.sheetId);
       },
     );
   }
@@ -2042,7 +2226,26 @@ class SpreadsheetController extends ChangeNotifier {
     _enqueueBackendWrite(
       errorPrefix: 'Failed to save formatting',
       job: () async {
-        await _service.setCellStylePatches(patches: canonicalPatches);
+        final ops = buildSetCellStyleOps(
+          sheet: sheet,
+          patches: [
+            for (final patch in canonicalPatches)
+              (
+                startRow: patch.startRow,
+                startColumn: patch.startColumn,
+                endRow: patch.endRow,
+                endColumn: patch.endColumn,
+                style: patch.style,
+                reset: patch.reset,
+              ),
+          ],
+        );
+
+        if (ops == null) {
+          throw StateError('The border change could not be batched.');
+        }
+
+        await _submitStructuralOps(ops: ops, sheetId: sheet.sheetId);
       },
     );
   }
@@ -2144,9 +2347,15 @@ class SpreadsheetController extends ChangeNotifier {
     _enqueueBackendWrite(
       errorPrefix: 'Failed to save default text style',
       job: () async {
-        await _service.setTextDefaults(
-          style: set.toJson(),
-          reset: reset.toList(),
+        await _submitStructuralOps(
+          ops: [
+            {
+              'op': 'set_text_defaults',
+              'style': set.toJson(),
+              'reset': reset.toList(),
+            },
+          ],
+          sheetId: activeSheet.sheetId,
         );
       },
     );
@@ -2173,7 +2382,7 @@ class SpreadsheetController extends ChangeNotifier {
   /// Sorts the shown rows by [column] (numbers, then text, then blanks -
   /// blanks always last). Local to this client, like [search].
   Future<void> sort({required String column, required bool ascending}) async {
-    _changeView((view) => view.withSort(column, ascending: ascending));
+    _changeView((view) => view.withSortRule(column, ascending: ascending));
   }
 
   /// Cycles [column]'s sort state on each call, matching standard
@@ -2181,17 +2390,16 @@ class SpreadsheetController extends ChangeNotifier {
   /// descending -> unsorted (clearing the sort entirely on the third
   /// click).
   Future<void> toggleSort(String column) async {
-    if (sortedColumn != column) {
-      await sort(column: column, ascending: true);
-      return;
-    }
+    final view = _spreadsheet?.activeSheet.view;
+    final current = view?.sortRuleFor(column);
 
-    if (sortAscending) {
-      await sort(column: column, ascending: false);
-      return;
+    if (current == null) {
+      _changeView((view) => view.withSortRule(column, ascending: true));
+    } else if (current.ascending) {
+      _changeView((view) => view.withSortRule(column, ascending: false));
+    } else {
+      _changeView((view) => view.withoutSortRule(column));
     }
-
-    await clearSort();
   }
 
   /// Clears the sort, restoring the data's own row order.

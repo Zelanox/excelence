@@ -339,7 +339,7 @@ Code lives in `backend/collab/` (no web-framework dependency) and `backend/api/c
 * **`GET /spreadsheet/ops?since=N`** returns the batches after revision N, or `resync_required: true`
   if the client is too far behind or something that can't be replayed happened in between.
 * **Operations** (all by ID, see the module doc in `collab/operations.py`): `set_cells`, `insert_row`,
-  `delete_row`, `insert_column`, `delete_column`, `rename_column`, `set_column_width`, `set_rtl`,
+  `delete_row`, `insert_column`, `move_column`, `delete_column`, `rename_column`, `set_column_width`, `set_rtl`,
   `add_sheet`, `delete_sheet`, `rename_sheet`. `applied` is the batch as the server applied it, with the
   `id` it gave to any new row, column or sheet. Cell values are text or `null` (the document turns "7"
   into a number in a numeric column); raw numbers and booleans are refused.

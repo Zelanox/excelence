@@ -17,20 +17,17 @@ Kept in step with what is built. "Delivered" means written and sent, not yet con
 - Updater phase 1 (server): `excelence-server publish-update` / `update-status`, `GET /updates/manifest`, `GET /updates/files/<name>`, manifest with per-platform entries and SHA-256. 30 new tests in `backend/tests/test_updates.py`; the 4 route tests need FastAPI, so they have only run on his machine once he runs them. Phase 2a (app core) passes on his machine (365 tests). Phase 2b (dialog, Help > Check for updates, quiet check) and 2c (Windows install script) are written but NOT yet run (the sandbox has no Flutter or Windows); needs `flutter test` and the manual list in `docs/UI_REQUIREMENTS.md` H2. Next: phase 3 (Android). Requirements: `docs/UI_REQUIREMENTS.md` section H; how to publish: `docs/UPDATES.md`.
 
 ## Current focus: UI round C3 - borders
-Per-side thin/medium/none borders and colors are implemented in the style model, grid rendering, toolbar presets, and XLSX persistence. All, outer, no, thin, and medium border actions apply as one undoable edit; outer edges are mirrored onto neighboring cells. Local rendering, style reset/merge, XLSX round-trip, collaboration validation, and API style-patch handling have focused tests. Formatting-operation broadcast to other users and the 100k-bordered-cell benchmark remain follow-ups; mobile UX still awaits real-device verification.
+Per-side thin/medium/none borders and colors are implemented in the style model, grid rendering, toolbar presets, and XLSX persistence. All, outer, no, thin, and medium border actions apply as one undoable edit; outer edges are mirrored onto neighboring cells. Local rendering, style reset/merge, XLSX round-trip, collaboration validation, and API style-patch handling have focused tests. Formatting-operation broadcast is implemented; the 100k-bordered-cell benchmark remains open, and mobile UX still awaits real-device verification.
+
+## Out-of-track feature: column reorder and multi-level sort
+The Edit menu can enable column-reorder mode; dragging a header moves the complete column using a stable-ID live operation, preserving its values, styles, width, and formulas. Header sorting supports multiple priority-ordered keys, with each additional clicked column breaking ties from prior keys. Focused frontend/backend tests pass.
 
 ## After mobile UX, in order
 1. **UI round C1 - alignment and manual row height**, **C2 number format**, and local **C3 borders** delivered; wrap and auto-fit remain deferred. Border-operation broadcast remains in phase 5b-6, and the 100k-cell performance check is still open. Requirements: `docs/UI_REQUIREMENTS.md`.
-<<<<<<< HEAD
 2. **Boot-time autostart** (`autostart on --at-boot`) is written and tested with a fake Task Scheduler, but NOT yet run on Windows; check it with the list in `docs/BACKGROUND_SERVER.md` (step 8) and requirements section I.
-3. Phase 5b-5: stable-ID live ops are now used for row/column insert, delete and rename, column widths, and sheet add/delete/rename. Incoming structural batches still refresh the sheet from the server; row-height and add-row-with-value still use legacy requests. Next: apply structural batches directly and move active-sheet selection per person instead of sharing it.
-4. Phase 5b-6: send and apply formatting ops in the app.
+3. Phase 5b-5: stable-ID live ops are now used for row/column insert, delete, rename and move, column widths, and sheet add/delete/rename. Incoming structural batches still refresh the sheet from the server; row-height and add-row-with-value still use legacy requests. Next: apply structural batches directly and move active-sheet selection per person instead of sharing it.
+4. Phase 5b-6: cell formatting and sheet text-default operations are sent and applied directly in the app; focused client tests pass.
 5. Ops record the values they replaced (needed before per-user undo).
-=======
-2. Phase 5b-5: stable-ID live ops are now used for row/column insert, delete and rename, column widths, and sheet add/delete/rename. Incoming structural batches still refresh the sheet from the server; row-height and add-row-with-value still use legacy requests. Next: apply structural batches directly and move active-sheet selection per person instead of sharing it.
-3. Phase 5b-6: send and apply formatting ops in the app.
-4. Ops record the values they replaced (needed before per-user undo).
->>>>>>> e0c74bbe388b003fe2365d68c7e3f1f546695bac
 
 ## Open decisions
 - ~~A Server address field in Settings~~ - decided and built (see docs/UI_REQUIREMENTS.md, section E): address and token are entered in the app, kept on the device, no localhost default; server defaults to 0.0.0.0 and refuses to start without a token.

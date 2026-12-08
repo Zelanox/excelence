@@ -14,6 +14,7 @@ Operations in this first set:
     insert_row       {"before": "r3" | null}            -> applied form adds "id"
     delete_row       {"row": "r3"}
     insert_column    {"name": "Age", "before": "c2" | null}   -> adds "id"
+    move_column      {"column": "c2", "before": "c1" | null}
     delete_column    {"column": "c2"}
     rename_column    {"column": "c2", "name": "Points"}
     set_column_width {"column": "c2", "width": 24}
@@ -223,6 +224,14 @@ def _check_op(op: Any, index: int) -> int:
 
         if not _is_id(op.get("column")):
             raise _bad("delete_column needs a column ID.", index)
+
+    elif kind == "move_column":
+        _only_keys(op, {"column", "before"}, index)
+
+        if not _is_id(op.get("column")):
+            raise _bad("move_column needs a column ID.", index)
+        if op.get("before") is not None and not _is_id(op.get("before")):
+            raise _bad("move_column 'before' must be a column ID or null.", index)
 
     elif kind == "rename_column":
         _only_keys(op, {"column", "name"}, index)
@@ -436,6 +445,10 @@ def _check_never_existed(sheet, ops: list[dict[str, Any]]) -> None:
             check_column(op["before"], index)
         elif kind in ("delete_column", "rename_column", "set_column_width"):
             check_column(op["column"], index)
+        elif kind == "move_column":
+            check_column(op["column"], index)
+            if op["before"] is not None:
+                check_column(op["before"], index)
 
 
 def _check_column_names(sheet, ops: list[dict[str, Any]]) -> None:
@@ -630,6 +643,23 @@ def _apply_delete_column(controller, sheet, op, index, outcome):
     return {"op": "delete_column", "column": op["column"]}
 
 
+def _apply_move_column(controller, sheet, op, index, outcome):
+    name = sheet.column_name(op["column"])
+    before_id = op["before"]
+    before = sheet.column_name(before_id) if before_id is not None else None
+
+    if name is None:
+        outcome.dropped.append(_drop(index, COLUMN_DELETED, {"column": op["column"]}))
+        return None
+    if before_id is not None and before is None:
+        outcome.dropped.append(_drop(index, COLUMN_DELETED, {"column": before_id}))
+        return None
+    if not controller.move_column(name, before):
+        return False
+
+    return {"op": "move_column", "column": op["column"], "before": before_id}
+
+
 def _apply_rename_column(controller, sheet, op, index, outcome):
     name = sheet.column_name(op["column"])
 
@@ -730,6 +760,7 @@ _APPLY = {
     "delete_row": _apply_delete_row,
     "insert_column": _apply_insert_column,
     "delete_column": _apply_delete_column,
+    "move_column": _apply_move_column,
     "rename_column": _apply_rename_column,
     "set_column_width": _apply_set_column_width,
     "set_rtl": _apply_set_rtl,
